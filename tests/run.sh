@@ -757,12 +757,14 @@ expect "protect passes" [ "$status" -eq 0 ]
 expect "protect creates the ruleset" contains "$calls" "api --method POST repos/owner/repo/rulesets"
 expect "protect turns off merge commits" contains "$calls" "--enable-merge-commit=false"
 expect "protect deletes merged branches" contains "$calls" "--delete-branch-on-merge"
+expect "protect turns off rebase merging" contains "$calls" "--enable-rebase-merge=false"
 body=$(cat "$GH_BODY")
 expect "ruleset covers the default branch" contains "$body" '"~DEFAULT_BRANCH"'
 expect "ruleset requires linear history" contains "$body" '"required_linear_history"'
 expect "ruleset requires PRs" contains "$body" '"pull_request"'
 expect "ruleset has no bypass" contains "$body" '"bypass_actors": []'
 expect_not "ruleset refuses merge commits" contains "$body" '"merge"'
+expect "ruleset allows only squash" contains "$body" '"allowed_merge_methods": ["squash"]'
 
 export GH_RULESET_ID=42
 protect owner/repo

@@ -30,7 +30,7 @@ A project begins with [New project](new-project.md). Every piece of work begins 
 **Git**
 
 - The default branch changes only through a PR. No direct pushes, and no bypass for anyone.
-- Its history stays linear: squash or rebase, never a merge commit.
+- Its history stays linear: every PR is squash-merged. No merge commits, no rebase merges.
 - A PR's branch is deleted when it merges.
 - GitHub enforces these three in every repo, so nobody has to remember. A project's config cannot relax them. Set them up with `scripts/protect.sh` from the [workflow repo](https://github.com/Mainframe-Games/workflow#add-it-to-a-project).
 - Commit and push only when the owner asks.
