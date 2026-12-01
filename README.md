@@ -32,7 +32,7 @@ cp -R workflow/skills/mf-new-project ~/.claude/skills/
 Clone this repo at a tag, somewhere outside the project:
 
 ```bash
-git clone --depth 1 --branch v1.3.0 https://github.com/Mainframe-Games/workflow.git
+git clone --depth 1 --branch v1.4.0 https://github.com/Mainframe-Games/workflow.git
 ```
 
 Run sync against the project:
