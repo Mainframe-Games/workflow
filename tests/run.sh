@@ -11,6 +11,10 @@ trap 'rm -rf "$work"' EXIT
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+# CI sets this on pull requests; check.sh reads it as the branch name.
+unset GITHUB_HEAD_REF
+# No network in tests: the version check reads a local stand-in when a test sets one.
+export MAINFRAME_WORKFLOW_REMOTE=
 
 passed=0
 failed=0
@@ -97,7 +101,7 @@ good_plan() { # <file>
 }
 
 good_log() { # <file>
-  printf -- '---\nsummary: >-\n  Short.\n---\n\n# 2026-01-02: Title\n' > "$1"
+  printf -- '---\nsummary: >-\n  Short.\n---\n\n# 2026-01-02: Title\n\n## State changes\n\n- milestones M1: done.\n' > "$1"
 }
 
 # A repo with old files that break every rule, on main, with a branch off it.
@@ -112,6 +116,8 @@ printf 'old\n' > docs/decisions/0001-first.md
 printf 'old\n' > docs/proposals/old.md
 printf 'old\n' > docs/plans/old-plan.md
 printf 'old [gone](missing.md)\n' > docs/logs/old-log.md
+printf 'Fact. See [the doc](a.md).\n' > docs/state.md
+printf '| M1 | todo |\n' > docs/milestones.md
 sync . >/dev/null 2>&1 || { echo "sync failed in the fixture"; exit 1; }
 git add -A
 git commit -qm base
@@ -404,16 +410,118 @@ expect_pass "skipped files are not link checked"
 # check.sh: state
 
 new_case
+git checkout -qb state-sync
 printf 'one\ntwo\nthree\n' > docs/state.md
 set_config state_max_lines 2
 expect_pass "state over the limit only warns"
 expect "state over the limit prints a warning" contains "$output" "warning: docs/state.md: 3 lines"
 
 new_case
+git checkout -qb state-sync
 printf 'one\ntwo\nthree\n' > docs/state.md
 set_config state_max_lines ""
 expect_pass "blank state_max_lines skips the warning"
 expect_not "blank state_max_lines prints nothing" contains "$output" "warning"
+
+# check.sh: state sync
+
+new_case
+printf 'More.\n' >> docs/state.md
+expect_fail "editing the state file outside a sync fails" "docs/state.md: edited outside a state sync"
+
+new_case
+printf '| M1 | done |\n' > docs/milestones.md
+git add -A
+git commit -qm tick
+expect_fail "a committed milestones edit fails" "docs/milestones.md: edited outside a state sync"
+
+new_case
+git checkout -qb fix/state-sync-2026-01-02
+printf 'More.\n' >> docs/state.md
+printf '| M1 | done |\n' > docs/milestones.md
+expect_pass "a state-sync branch may edit both"
+
+new_case
+printf 'More.\n' >> docs/state.md
+output=$(GITHUB_HEAD_REF=state-sync-x "$BASH" .agents/mainframe-workflow/scripts/check.sh 2>&1)
+status=$?
+expect "CI's GITHUB_HEAD_REF names the branch" [ "$status" -eq 0 ]
+
+new_case
+printf 'Fact. See [the doc](moved/a.md).\n' > docs/state.md
+expect_pass "repointing a link passes"
+
+new_case
+set_config milestones ""
+printf '| M1 | done |\n' > docs/milestones.md
+expect_pass "blank milestones is not guarded"
+
+new_case
+printf -- '---\nsummary: x\n---\n\n# Log\n' > docs/logs/2026-01-02.md
+expect_fail "log without State changes fails" "log missing ## State changes"
+
+new_case
+set_config state ""
+set_config milestones ""
+printf -- '---\nsummary: x\n---\n\n# Log\n' > docs/logs/2026-01-02.md
+expect_pass "no state or milestones: State changes not needed"
+
+# check.sh --pending
+
+new_case
+expect_pass "pending with nothing passes" --pending
+expect "pending says nothing is pending" contains "$output" "nothing pending"
+good_log docs/logs/2026-01-02-a.md
+git add -A
+git commit -qm a
+printf -- '---\nsummary: x\n---\n\n# Log\n' > docs/logs/2026-01-03-b.md
+expect_pass "pending passes" --pending
+expect "pending counts from the install" contains "$output" "base"
+expect "pending prints a log's State changes" contains "$output" "- milestones M1: done."
+expect "pending lists untracked logs" contains "$output" "== docs/logs/2026-01-03-b.md"
+expect "pending flags a log with none" contains "$output" "(no State changes section)"
+expect_not "pending skips logs from before" contains "$output" "old-log.md"
+git add -A
+git commit -qm "State: sync (#9)"
+good_log docs/logs/2026-01-04-c.md
+expect_pass "pending after a sync passes" --pending
+expect "pending counts from the last sync" contains "$output" "State: sync (#9)"
+expect "pending lists logs after the sync" contains "$output" "2026-01-04-c.md"
+expect_not "pending drops synced logs" contains "$output" "2026-01-02-a.md"
+
+new_case
+set_config logs ""
+check --pending
+expect "pending without logs fails" [ "$status" -eq 1 ]
+
+# check.sh: newer release
+
+upstream=$work/upstream
+git init -q --bare "$upstream"
+tag_upstream() { # <tag...>
+  local tag
+  for tag in "$@"; do
+    git -C "$fixture" push -q "$upstream" "HEAD:refs/tags/$tag" 2>/dev/null
+  done
+}
+version=$(tr -d '\r\n' < "$fixture/.agents/mainframe-workflow/VERSION")
+major=${version%%.*}
+
+new_case
+tag_upstream "v$version" v0.9.0 vnot-a-version
+MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "current release passes"
+expect_not "current release does not warn" contains "$output" "is behind"
+
+new_case
+tag_upstream "v$major.99.0" "v$major.100.0"
+MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "a newer release only warns"
+expect "a newer release names the newest" contains "$output" "warning: workflow $version is behind v$major.100.0"
+MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "pending also warns" --pending
+expect "pending names the newest release" contains "$output" "is behind v$major.100.0"
+
+new_case
+MAINFRAME_WORKFLOW_REMOTE=$work/nowhere expect_pass "an unreachable remote passes"
+expect_not "an unreachable remote does not warn" contains "$output" "warning"
 
 # check.sh: base
 

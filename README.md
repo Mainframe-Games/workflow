@@ -16,13 +16,14 @@ Read [workflow/README.md](workflow/README.md) first. It holds the size table and
 | Decide | [decide.md](workflow/decide.md) | `mf-decide` | A reader in six months would ask why |
 | Ship | [ship.md](workflow/ship.md) | `mf-ship` | Every piece of work ends here |
 | Engine bug | [engine-bug.md](workflow/engine-bug.md) | `mf-engine-bug` | A game hits a bug in the engine |
+| State sync | [state-sync.md](workflow/state-sync.md) | `mf-state-sync` | The owner asks, and before a release |
 
 ## Add it to a project
 
 Clone this repo at a tag, somewhere outside the project:
 
 ```bash
-git clone --depth 1 --branch v1.1.0 https://github.com/Mainframe-Games/workflow.git
+git clone --depth 1 --branch v1.2.0 https://github.com/Mainframe-Games/workflow.git
 ```
 
 Run sync against the project:
@@ -73,7 +74,7 @@ jobs:
 - Adds a `mainframe-workflow` ruleset on the default branch: PRs required, linear history, squash or rebase only, no approvals needed, and nobody can bypass it.
 - Turns off merge commits and turns on deletion of merged branches.
 
-Other rulesets stay in place, but this one applies on top of them, so any bypass they grant stops working for these rules. Anything that pushes straight to the default branch, such as a release job, has to go through a PR instead. Merge commits already in history stay there: the rule holds from the day it is applied.
+Other rulesets stay in place, but this one applies on top of them, so any bypass they grant stops working for these rules. Anything that pushes straight to the default branch, such as a release job, has to go through a PR instead, or stop writing there: a release job can derive the version from tags and push only a tag. Merge commits already in history stay there: the rule holds from the day it is applied.
 
 ## Why a copy, not a submodule
 
@@ -92,14 +93,17 @@ Only files added or changed since the merge base count, so history never needs m
 | Added decision | Bad name for `decision_naming`, a number already used here or on the base, or no `**Status:**` or `## Decision` / `## The decision` |
 | Added proposal | No `## Problem`, or no `## Scenarios` with at least one bullet |
 | Added plan | Not named `YYYY-MM-DD-slug.md`, or no `**Status:**` or `## Steps` |
-| Added log | Not dated, or no frontmatter `summary:` |
+| Added log | Not dated, no frontmatter `summary:`, or no `## State changes` when `state` or `milestones` is set |
+| State file or milestones | Changed on a branch whose name lacks `state-sync`, beyond repointing links. CI's `GITHUB_HEAD_REF` names the branch |
 | Added or changed file in those folders | A relative link does not resolve. URLs, anchors and code are skipped |
 
-The state file going over `state_max_lines` is a warning only.
+The state file going over `state_max_lines` is a warning only. So is a newer `v*` tag on this repo than the project's `VERSION`: check reads the tags with `git ls-remote`, and skips quietly with no network. `MAINFRAME_WORKFLOW_REMOTE` points it elsewhere, and an empty value turns it off.
+
+`check.sh --pending` prints the `## State changes` of every log added since the last commit whose subject starts `State: sync`, or since the install before the first sync. See [State sync](workflow/state-sync.md).
 
 ## Update a project
 
-Pull a newer tag here, run sync again, review the diff and commit. If the check says a file was edited by hand, make the change in this repo and release it. A sync puts the vendored copy back.
+Pull a newer tag here, run sync again, review the diff and commit. Sync never touches `.agents/workflow.md`, so add any new key from [the template](templates/workflow.md) by hand. A missing key counts as blank. 1.2.0 added `milestones`. If the check says a file was edited by hand, make the change in this repo and release it. A sync puts the vendored copy back.
 
 ## Develop this repo
 
