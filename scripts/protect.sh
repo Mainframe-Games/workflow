@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Have GitHub enforce the workflow's Git rules on a repo: the default branch
-# changes only through a PR, its history stays linear, and merged branches are
-# deleted. Safe to run again. Needs gh, signed in as a repo admin.
+# changes only through a squash-merged PR, its history stays linear, and merged
+# branches are deleted. Safe to run again. Needs gh, signed in as a repo admin.
 # Bash 3.2 safe: macOS still ships it.
 set -euo pipefail
 
@@ -33,7 +33,7 @@ ruleset='{
     {
       "type": "pull_request",
       "parameters": {
-        "allowed_merge_methods": ["squash", "rebase"],
+        "allowed_merge_methods": ["squash"],
         "dismiss_stale_reviews_on_push": false,
         "require_code_owner_review": false,
         "require_last_push_approval": false,
@@ -45,7 +45,7 @@ ruleset='{
 }'
 
 gh repo edit "$repo" --delete-branch-on-merge --enable-merge-commit=false \
-  --enable-squash-merge --enable-rebase-merge
+  --enable-squash-merge --enable-rebase-merge=false
 
 id=$(gh api --paginate "repos/$repo/rulesets" --jq ".[] | select(.name == \"$name\") | .id")
 if [ -n "$id" ]; then
@@ -61,4 +61,4 @@ for rule in pull_request required_linear_history; do
   grep -qxF "$rule" <<< "$rules" || die "$rule is not active on $branch in $repo"
 done
 
-echo "protected $branch in $repo: PRs only, linear history, merged branches deleted"
+echo "protected $branch in $repo: squash-merged PRs only, linear history, merged branches deleted"
