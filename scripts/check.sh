@@ -146,6 +146,23 @@ case "$decision_naming" in
   *) error "$config: bad decision_naming: $decision_naming" ;;
 esac
 
+# Warn when a newer workflow release exists. The repo is public, so private
+# projects' CI can read its tags. No network or an empty override skips it.
+remote=${MAINFRAME_WORKFLOW_REMOTE-https://github.com/Mainframe-Games/workflow.git}
+semver_re='^[0-9]+\.[0-9]+\.[0-9]+$'
+current=
+[ -f "$vendor/VERSION" ] && current=$(tr -d '\r \n' < "$vendor/VERSION")
+if [ -n "$remote" ] && [[ $current =~ $semver_re ]]; then
+  latest=$(git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 \
+    ls-remote --tags --refs "$remote" 'v*' 2>/dev/null |
+    sed -n 's#.*refs/tags/v##p' | grep -E "$semver_re" |
+    sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+  if [ -n "$latest" ] && [ "$latest" != "$current" ] &&
+    [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$latest" ]; then
+    warning "workflow $current is behind v$latest; update: https://github.com/Mainframe-Games/workflow#update-a-project"
+  fi
+fi
+
 # The State changes of every log added since the last state sync: the newest
 # commit whose subject starts "State: sync", or else the install.
 if [ "$pending" -eq 1 ]; then
@@ -202,23 +219,6 @@ else
     grep -qxF -- "$path" <<< "$locked" ||
       error "$path: not in the lock; added by hand, fix upstream"
   done < <(find "$vendor" -type f)
-fi
-
-# Warn when a newer workflow release exists. The repo is public, so private
-# projects' CI can read its tags. No network or an empty override skips it.
-remote=${MAINFRAME_WORKFLOW_REMOTE-https://github.com/Mainframe-Games/workflow.git}
-semver_re='^[0-9]+\.[0-9]+\.[0-9]+$'
-current=
-[ -f "$vendor/VERSION" ] && current=$(tr -d '\r \n' < "$vendor/VERSION")
-if [ -n "$remote" ] && [[ $current =~ $semver_re ]]; then
-  latest=$(git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 \
-    ls-remote --tags --refs "$remote" 'v*' 2>/dev/null |
-    sed -n 's#.*refs/tags/v##p' | grep -E "$semver_re" |
-    sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
-  if [ -n "$latest" ] && [ "$latest" != "$current" ] &&
-    [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$latest" ]; then
-    warning "workflow $current is behind v$latest; update: https://github.com/Mainframe-Games/workflow#update-a-project"
-  fi
 fi
 
 date_re='[0-9]{4}-[0-9]{2}-[0-9]{2}'

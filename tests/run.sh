@@ -516,6 +516,8 @@ new_case
 tag_upstream "v$major.99.0" "v$major.100.0"
 MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "a newer release only warns"
 expect "a newer release names the newest" contains "$output" "warning: workflow $version is behind v$major.100.0"
+MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "pending also warns" --pending
+expect "pending names the newest release" contains "$output" "is behind v$major.100.0"
 
 new_case
 MAINFRAME_WORKFLOW_REMOTE=$work/nowhere expect_pass "an unreachable remote passes"
