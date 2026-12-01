@@ -118,6 +118,8 @@ Pull a newer tag here, run sync again, review the diff and commit. Sync never to
 
 `tests/run.sh` builds throwaway git repos and runs `sync.sh` and `check.sh` end to end. It runs `protect.sh` against a stand-in for `gh`, so the ruleset payload is only proven by applying it to a real repo. CI runs it on Ubuntu and on macOS, whose `/bin/bash` 3.2 is the portability test, so the scripts avoid `mapfile`, associative arrays and `readlink -f`.
 
+To release, bump `VERSION` in the PR. When it lands on `main`, the `tag` workflow tags that commit `v<VERSION>` if the tag does not exist yet.
+
 ## License
 
 [MIT](LICENSE)
