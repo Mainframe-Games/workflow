@@ -10,6 +10,7 @@ Read [workflow/README.md](workflow/README.md) first. It holds the size table and
 
 | Step | Page | Skill | When |
 |---|---|---|---|
+| New project | [new-project.md](workflow/new-project.md) | `mf-new-project` | A new project, or a repo with no `.agents/workflow.md` |
 | Start | [start.md](workflow/start.md) | `mf-start` | Every piece of work begins here |
 | Propose | [propose.md](workflow/propose.md) | `mf-propose` | Large work |
 | Plan | [plan.md](workflow/plan.md) | `mf-plan` | Medium and large work |
@@ -20,10 +21,18 @@ Read [workflow/README.md](workflow/README.md) first. It holds the size table and
 
 ## Add it to a project
 
+For a new project, follow [New project](workflow/new-project.md): it does the steps below and adds `docs/`, the `just docs` site and `memory/`. For an existing project, do the steps below, then steps 3 to 8 of that page.
+
+Agents only see `mf-new-project` once a project has the workflow. So they offer it in a repo without one, install it once per machine as a user skill:
+
+```bash
+cp -R workflow/skills/mf-new-project ~/.claude/skills/
+```
+
 Clone this repo at a tag, somewhere outside the project:
 
 ```bash
-git clone --depth 1 --branch v1.2.0 https://github.com/Mainframe-Games/workflow.git
+git clone --depth 1 --branch v1.3.0 https://github.com/Mainframe-Games/workflow.git
 ```
 
 Run sync against the project:
@@ -94,7 +103,7 @@ Only files added or changed since the merge base count, so history never needs m
 | Added proposal | No `## Problem`, or no `## Scenarios` with at least one bullet |
 | Added plan | Not named `YYYY-MM-DD-slug.md`, or no `**Status:**` or `## Steps` |
 | Added log | Not dated, no frontmatter `summary:`, or no `## State changes` when `state` or `milestones` is set |
-| State file or milestones | Changed on a branch whose name lacks `state-sync`, beyond repointing links. CI's `GITHUB_HEAD_REF` names the branch |
+| State file or milestones | Changed on a branch whose name lacks `state-sync`, beyond repointing links, except on the branch that installs the workflow. CI's `GITHUB_HEAD_REF` names the branch |
 | Added or changed file in those folders | A relative link does not resolve. URLs, anchors and code are skipped |
 
 The state file going over `state_max_lines` is a warning only. So is a newer `v*` tag on this repo than the project's `VERSION`: check reads the tags with `git ls-remote`, and skips quietly with no network. `MAINFRAME_WORKFLOW_REMOTE` points it elsewhere, and an empty value turns it off.

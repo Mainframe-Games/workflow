@@ -10,7 +10,7 @@ How work gets done in a Mainframe project. Read `.agents/workflow.md` first: it 
 | Medium | More than a couple of files | Plan, then build |
 | Large | A new system, or behaviour other work relies on | Propose, plan, build |
 
-Every piece of work begins with [Start](start.md) and ends with [Ship](ship.md). [Propose](propose.md) and [Plan](plan.md) follow from the size. [Decide](decide.md) and [Engine bug](engine-bug.md) apply when needed. [State sync](state-sync.md) runs when the owner asks, and before a release.
+A project begins with [New project](new-project.md). Every piece of work begins with [Start](start.md) and ends with [Ship](ship.md). [Propose](propose.md) and [Plan](plan.md) follow from the size. [Decide](decide.md) and [Engine bug](engine-bug.md) apply when needed. [State sync](state-sync.md) runs when the owner asks, and before a release.
 
 ## Ground rules
 
