@@ -80,8 +80,8 @@ jobs:
 
 `scripts/protect.sh <owner/repo>` needs `gh`, signed in as a repo admin. It is safe to run again, and it is not copied into projects. It reads the result back from GitHub and fails if the rules are not active.
 
-- Adds a `mainframe-workflow` ruleset on the default branch: PRs required, linear history, squash or rebase only, no approvals needed, and nobody can bypass it.
-- Turns off merge commits and turns on deletion of merged branches.
+- Adds a `mainframe-workflow` ruleset on the default branch: PRs required, linear history, squash merge only, no approvals needed, and nobody can bypass it.
+- Turns off merge commits and rebase merging, and turns on deletion of merged branches.
 
 Other rulesets stay in place, but this one applies on top of them, so any bypass they grant stops working for these rules. Anything that pushes straight to the default branch, such as a release job, has to go through a PR instead, or stop writing there: a release job can derive the version from tags and push only a tag. Merge commits already in history stay there: the rule holds from the day it is applied.
 
