@@ -447,6 +447,32 @@ output=$(GITHUB_HEAD_REF=state-sync-x "$BASH" .agents/mainframe-workflow/scripts
 status=$?
 expect "CI's GITHUB_HEAD_REF names the branch" [ "$status" -eq 0 ]
 
+# new-project.md: the install branch
+
+new_project
+git symbolic-ref HEAD refs/heads/main
+mkdir docs
+printf '# Mine\n' > docs/index.md
+git add -A
+git commit -qm init
+git checkout -qb feature/new-project
+sync . >/dev/null 2>&1
+cp -Rn .agents/mainframe-workflow/templates/new-project/. . 2>/dev/null
+set_config state memory/context/current-state.md
+set_config milestones docs/milestones.md
+expect_pass "the install branch may create the state file and the milestones"
+expect "the scaffold brings the docs site" [ -f docs-site/astro.config.mjs ]
+expect "the scaffold brings the state file" [ -f memory/context/current-state.md ]
+expect "the scaffold keeps the project's own files" grep -qx '# Mine' docs/index.md
+expect "the docs recipes are vendored" [ -f .agents/mainframe-workflow/templates/docs.just ]
+git add -A
+git commit -qm install
+git checkout -q main
+git merge -q --ff-only feature/new-project
+git checkout -qb feature/next
+printf -- '- More.\n' >> memory/context/current-state.md
+expect_fail "after the install, a feature branch may not edit the state file" "edited outside a state sync"
+
 new_case
 printf 'Fact. See [the doc](moved/a.md).\n' > docs/state.md
 expect_pass "repointing a link passes"
