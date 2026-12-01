@@ -13,6 +13,8 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 # CI sets this on pull requests; check.sh reads it as the branch name.
 unset GITHUB_HEAD_REF
+# No network in tests: the version check reads a local stand-in when a test sets one.
+export MAINFRAME_WORKFLOW_REMOTE=
 
 passed=0
 failed=0
@@ -491,6 +493,33 @@ new_case
 set_config logs ""
 check --pending
 expect "pending without logs fails" [ "$status" -eq 1 ]
+
+# check.sh: newer release
+
+upstream=$work/upstream
+git init -q --bare "$upstream"
+tag_upstream() { # <tag...>
+  local tag
+  for tag in "$@"; do
+    git -C "$fixture" push -q "$upstream" "HEAD:refs/tags/$tag" 2>/dev/null
+  done
+}
+version=$(tr -d '\r\n' < "$fixture/.agents/mainframe-workflow/VERSION")
+major=${version%%.*}
+
+new_case
+tag_upstream "v$version" v0.9.0 vnot-a-version
+MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "current release passes"
+expect_not "current release does not warn" contains "$output" "is behind"
+
+new_case
+tag_upstream "v$major.99.0" "v$major.100.0"
+MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "a newer release only warns"
+expect "a newer release names the newest" contains "$output" "warning: workflow $version is behind v$major.100.0"
+
+new_case
+MAINFRAME_WORKFLOW_REMOTE=$work/nowhere expect_pass "an unreachable remote passes"
+expect_not "an unreachable remote does not warn" contains "$output" "warning"
 
 # check.sh: base
 

@@ -97,7 +97,7 @@ Only files added or changed since the merge base count, so history never needs m
 | State file or milestones | Changed on a branch whose name lacks `state-sync`, beyond repointing links. CI's `GITHUB_HEAD_REF` names the branch |
 | Added or changed file in those folders | A relative link does not resolve. URLs, anchors and code are skipped |
 
-The state file going over `state_max_lines` is a warning only.
+The state file going over `state_max_lines` is a warning only. So is a newer `v*` tag on this repo than the project's `VERSION`: check reads the tags with `git ls-remote`, and skips quietly with no network. `MAINFRAME_WORKFLOW_REMOTE` points it elsewhere, and an empty value turns it off.
 
 `check.sh --pending` prints the `## State changes` of every log added since the last commit whose subject starts `State: sync`, or since the install before the first sync. See [State sync](workflow/state-sync.md).
 
