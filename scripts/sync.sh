@@ -122,6 +122,7 @@ install_tree "$source_dir/workflow" "$vendor/workflow"
 install_tree "$source_dir/templates" "$vendor/templates"
 install_file "$source_dir/scripts/check.sh" "$vendor/scripts/check.sh"
 install_file "$source_dir/scripts/companions.sh" "$vendor/scripts/companions.sh"
+install_file "$source_dir/scripts/behind.sh" "$vendor/scripts/behind.sh"
 install_file "$source_dir/VERSION" "$vendor/VERSION"
 if $to_agents; then
   install_tree "$source_dir/skills" .agents/skills

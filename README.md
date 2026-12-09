@@ -20,6 +20,7 @@ Read [workflow/README.md](workflow/README.md) first. It holds the size table and
 | Ship | [ship.md](workflow/ship.md) | `mf-ship` | Every piece of work ends here |
 | Engine bug | [engine-bug.md](workflow/engine-bug.md) | `mf-engine-bug` | A game hits a bug in the engine, or needs an engine feature |
 | Memory | [memory.md](workflow/memory.md) | `mf-remember` | An agent learns something a later session needs |
+| Update | [update.md](workflow/update.md) | `mf-update` | The check warns that the workflow is behind |
 | State sync | [state-sync.md](workflow/state-sync.md) | `mf-state-sync` | The owner asks, and before a release |
 | Setup | [setup.md](workflow/setup.md) | `mf-setup` | Once per machine: the companion skills installed |
 
@@ -36,7 +37,7 @@ cp -R workflow/skills/mf-new-project ~/.claude/skills/
 Clone this repo at a tag, somewhere outside the project:
 
 ```bash
-git clone --depth 1 --branch v1.6.0 https://github.com/Mainframe-Games/workflow.git
+git clone --depth 1 --branch v1.7.0 https://github.com/Mainframe-Games/workflow.git
 ```
 
 Run sync against the project:
@@ -116,7 +117,19 @@ The state file going over `state_max_lines` is a warning only. So is a newer `v*
 
 ## Update a project
 
-Pull a newer tag here, run sync again, review the diff and commit. Sync never touches `.agents/workflow.md`, so add any new key from [the template](templates/workflow.md) by hand. A missing key counts as blank. 1.2.0 added `milestones`. If the check says a file was edited by hand, make the change in this repo and release it. A sync puts the vendored copy back.
+An agent keeps a project current by itself. A SessionStart hook in the project's `.claude/settings.json` runs `scripts/behind.sh` when a session starts; if a newer release exists, it tells the agent to follow [Update](workflow/update.md) (`mf-update`), which opens the update as its own PR from a temporary worktree, leaving the checkout untouched. Projects set up by [New project](workflow/new-project.md) have the hook; add it to an older one by hand:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup", "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.agents/mainframe-workflow/scripts/behind.sh\"" }] }
+    ]
+  }
+}
+```
+
+By hand: pull a newer tag here, run sync again, review the diff and commit. Sync never touches `.agents/workflow.md`, so add any new key from [the template](templates/workflow.md) by hand. A missing key counts as blank. 1.2.0 added `milestones`. If the check says a file was edited by hand, make the change in this repo and release it. A sync puts the vendored copy back.
 
 ## Develop this repo
 
