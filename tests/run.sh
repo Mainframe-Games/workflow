@@ -510,6 +510,7 @@ expect_fail "builds/ stays out of git" "builds/: tracked files"
 layout_project
 printf '{}\n' > .claude/settings.json
 expect_fail "layout needs auto memory off" "autoMemoryEnabled"
+expect_fail "layout needs the update hook" "no SessionStart hook running behind.sh"
 
 layout_project
 set_config layout odd
@@ -943,6 +944,72 @@ output=$(PATH=/usr/bin:/bin "$BASH" "$source_dir/scripts/companions.sh" 2>&1)
 status=$?
 expect "companions need claude" [ "$status" -eq 1 ]
 expect "companions say claude is needed" contains "$output" "need claude"
+
+# update.sh: an old install, pushed to a bare remote, updated through a worktree.
+version=$(tr -d '[:space:]' < "$source_dir/VERSION")
+update() { # [project]
+  : > "$GH_LOG"
+  output=$(PATH="$work/bin:$PATH" "$BASH" "$source_dir/scripts/update.sh" "$@" 2>&1)
+  status=$?
+  calls=$(cat "$GH_LOG")
+}
+
+remote_has() { # <ref>
+  git -C "$work/origin.git" rev-parse -q --verify "$1" >/dev/null
+}
+
+rm -rf "$work/origin.git" "$work/seed" "$work/updated" "$work/plain"
+git init -q --bare "$work/origin.git"
+git -C "$work/origin.git" symbolic-ref HEAD refs/heads/main
+mkdir "$work/seed"
+cd "$work/seed" || exit 1
+git init -q
+git symbolic-ref HEAD refs/heads/main
+sync . >/dev/null 2>&1
+printf '0.0.1\n' > .agents/mainframe-workflow/VERSION
+grep -v '^layout:' .agents/workflow.md > .agents/workflow.md.new && mv .agents/workflow.md.new .agents/workflow.md
+git add -A
+git commit -qm old
+git push -q "$work/origin.git" main
+git clone -q "$work/origin.git" "$work/updated"
+cd "$work/updated" || exit 1
+git checkout -qb feature/mine
+printf 'wip\n' > wip.txt
+
+update
+expect "update passes" [ "$status" -eq 0 ]
+expect "update pushes the update branch" remote_has "refs/heads/workflow-v$version"
+expect "the branch carries the new version" [ "$(git -C "$work/origin.git" show "workflow-v$version:.agents/mainframe-workflow/VERSION" | tr -d '[:space:]')" = "$version" ]
+expect "update opens a PR against the default branch" contains "$calls" "pr create --base main --head workflow-v$version"
+expect "the PR names new workflow.md keys" contains "$calls" '`layout`'
+expect "the checkout stays on its branch" [ "$(git symbolic-ref --short HEAD)" = feature/mine ]
+expect "uncommitted files survive" [ -f wip.txt ]
+expect "the worktree is removed" [ "$(git worktree list | wc -l | tr -d ' ')" = 1 ]
+
+update
+expect "a second run passes" [ "$status" -eq 0 ]
+expect "a second run skips the pushed branch" contains "$output" "already pushed"
+expect_not "a second run opens no PR" contains "$calls" "pr create"
+
+mkdir "$work/plain"
+update "$work/plain"
+expect "a project without the workflow is skipped" contains "$output" "no workflow"
+printf '%s\n' "$version" > "$work/seed/.agents/mainframe-workflow/VERSION"
+update "$work/seed"
+expect "a current project is skipped" contains "$output" "already $version"
+
+update a b
+expect "update takes one project" [ "$status" -eq 2 ]
+
+# behind.sh, as the SessionStart hook runs it
+tag_upstream v0.5.0
+expect "behind.sh is vendored" [ -x "$work/updated/.agents/mainframe-workflow/scripts/behind.sh" ]
+output=$(MAINFRAME_WORKFLOW_REMOTE=$upstream "$BASH" "$work/updated/.agents/mainframe-workflow/scripts/behind.sh")
+expect "behind.sh names the newer release and the Update page" contains "$output" "workflow 0.0.1 is behind v"
+expect "behind.sh points at mf-update" contains "$output" "update.md (mf-update)"
+output=$(MAINFRAME_WORKFLOW_REMOTE=$work/nowhere "$BASH" "$work/updated/.agents/mainframe-workflow/scripts/behind.sh"; echo "exit $?")
+expect "behind.sh is silent and exits 0 offline" [ "$output" = "exit 0" ]
+cd "$work" || exit 1
 
 # Skills follow https://github.com/mgechev/skills-best-practices: docs/notes/skill-authoring.md
 for skill in "$source_dir"/skills/*/SKILL.md; do

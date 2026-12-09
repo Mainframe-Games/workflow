@@ -49,6 +49,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+script_dir=$(cd "$(dirname "$0")" && pwd -P)
 root=$(git rev-parse --show-toplevel) || die "not in a git repo"
 cd "$root" || die "cannot enter $root"
 
@@ -164,22 +165,10 @@ case "$engine" in
   *) error "$config: bad engine: $engine (want mainframe or blank)" ;;
 esac
 
-# Warn when a newer workflow release exists. The repo is public, so private
-# projects' CI can read its tags. No network or an empty override skips it.
-remote=${MAINFRAME_WORKFLOW_REMOTE-https://github.com/Mainframe-Games/workflow.git}
-semver_re='^[0-9]+\.[0-9]+\.[0-9]+$'
-current=
-[ -f "$vendor/VERSION" ] && current=$(tr -d '\r \n' < "$vendor/VERSION")
-if [ -n "$remote" ] && [[ $current =~ $semver_re ]]; then
-  latest=$(git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 \
-    ls-remote --tags --refs "$remote" 'v*' 2>/dev/null |
-    sed -n 's#.*refs/tags/v##p' | grep -E "$semver_re" |
-    sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
-  if [ -n "$latest" ] && [ "$latest" != "$current" ] &&
-    [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$latest" ]; then
-    warning "workflow $current is behind v$latest; update: https://github.com/Mainframe-Games/workflow#update-a-project"
-  fi
-fi
+# Warn when a newer workflow release exists: behind.sh, vendored beside this.
+behind=
+[ -f "$script_dir/behind.sh" ] && behind=$("$BASH" "$script_dir/behind.sh")
+[ -n "$behind" ] && warning "$behind"
 
 # The State changes of every log added since the last state sync: the newest
 # commit whose subject starts "State: sync", or else the install.
@@ -249,6 +238,8 @@ check_layout() {
   [ -z "$(git ls-files builds)" ] || error "builds/: tracked files; exports stay out of git"
   grep -qE '"autoMemoryEnabled"[[:space:]]*:[[:space:]]*false' .claude/settings.json 2>/dev/null ||
     error ".claude/settings.json: set \"autoMemoryEnabled\": false; agent memory goes in docs/notes"
+  grep -qF 'scripts/behind.sh' .claude/settings.json 2>/dev/null ||
+    error ".claude/settings.json: no SessionStart hook running behind.sh; copy it from the new-project template"
 }
 
 # A Mainframe Engine game takes the engine from its NuGet package.

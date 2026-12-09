@@ -23,7 +23,8 @@ You need a checkout of the [workflow repo](https://github.com/Mainframe-Games/wo
    git lfs install
    ```
 
-   A project that already has `.claude/settings.json` adds `"autoMemoryEnabled": false` to it by hand ([Memory](memory.md)).
+   A project that already has `.claude/settings.json` adds by hand what the scaffold's copy holds: `"autoMemoryEnabled": false`
+   ([Memory](memory.md)) and the SessionStart hook that runs `behind.sh` ([Update](update.md)).
    An existing project moves its binaries into LFS with `git lfs migrate import --no-rewrite` on the paths the check
    names, and its art into `art/`. Add any binary type the project uses that the list lacks.
 

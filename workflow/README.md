@@ -10,7 +10,7 @@ How work gets done in a Mainframe project. Read `.agents/workflow.md` first: it 
 | Medium | More than a couple of files | Plan, then build |
 | Large | A new system, or behaviour other work relies on | Propose, plan, build |
 
-A project begins with [New project](new-project.md). Every piece of work begins with [Start](start.md) and ends with [Ship](ship.md). [Propose](propose.md) and [Plan](plan.md) follow from the size. [Decide](decide.md), [Engine bug](engine-bug.md) and [Memory](memory.md) apply when needed. [State sync](state-sync.md) runs when the owner asks, and before a release. [Setup](setup.md) readies a machine.
+A project begins with [New project](new-project.md). Every piece of work begins with [Start](start.md) and ends with [Ship](ship.md). [Propose](propose.md) and [Plan](plan.md) follow from the size. [Decide](decide.md), [Engine bug](engine-bug.md) and [Memory](memory.md) apply when needed. [State sync](state-sync.md) runs when the owner asks, and before a release. [Setup](setup.md) readies a machine, and [Update](update.md) runs whenever the workflow is behind.
 
 ## Layout
 
@@ -77,7 +77,7 @@ settings, not in a project.
 - Its history stays linear: every PR is squash-merged. No merge commits, no rebase merges.
 - A PR's branch is deleted when it merges.
 - GitHub enforces these three in every repo, so nobody has to remember. A project's config cannot relax them. Set them up with `scripts/protect.sh` from the [workflow repo](https://github.com/Mainframe-Games/workflow#add-it-to-a-project).
-- Commit and push only when the owner asks.
+- Commit and push only when the owner asks. A workflow [Update](update.md) is the one exception: it commits, pushes and opens its own PR.
 - Never bump versions by hand, deploy, or touch anything live unless asked.
 
 **Documents**
