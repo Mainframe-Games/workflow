@@ -15,3 +15,4 @@ What is shipped, and what comes next, in order.
 | M3 | Project layout, Obsidian docs, memory in docs, LFS and engine gates | 🟡 | [[2026-12-09-project-layout]] |
 | M4 | Release 1.6.0 and sync it into every Mainframe project | ⬜ | |
 | M5 | Move each project onto the layout, then turn its gates on | ⬜ | [[2026-12-09-project-layout]] |
+| M6 | Install once per machine as a plugin (2.0.0), and move each project off the vendored copy | 🟡 | [[2026-12-09-install-once-per-machine]] |

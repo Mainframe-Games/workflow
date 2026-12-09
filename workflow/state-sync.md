@@ -10,7 +10,7 @@ The state file and the milestones are shared. When feature branches edit them, e
 
 ## Reading state
 
-Read the state file and the milestones, then run `.agents/mainframe-workflow/scripts/check.sh --pending`. It prints the State changes of every log merged since the last sync. Those are true, though the two files do not show them yet.
+Read the state file and the milestones, then run `bash $WF/scripts/check.sh --pending`. It prints the State changes of every log merged since the last sync. Those are true, though the two files do not show them yet.
 
 ## Running a sync
 

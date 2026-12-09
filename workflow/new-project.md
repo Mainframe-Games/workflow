@@ -2,33 +2,38 @@
 
 Every Mainframe project starts with the same [layout](README.md#layout): the workflow, `AGENTS.md`, `art/`, `docs/` rendered as a site by `just docs`, `game/`, `builds/` and `tools/`, with Git LFS for every binary and `docs/` as an Obsidian vault. Do this before the first feature, and in any existing repo that has no `.agents/workflow.md`.
 
-You need a checkout of the [workflow repo](https://github.com/Mainframe-Games/workflow) at its newest tag. Below, `$WF` is its path. Run every command from the project's root.
+`$WF` below is the workflow root ([README](README.md)): the installed plugin, or a checkout of the [workflow repo](https://github.com/Mainframe-Games/workflow). Nothing of it is copied into the project. Run every command from the project's root.
 
 ## Steps
 
 1. Branch: `git switch -c feature/new-project`.
-2. Install the workflow: `bash $WF/scripts/sync.sh .`
-3. Copy the scaffold. `-n` keeps every file the project already has:
+2. Copy the config, the agent instructions and the scaffold. `-n` keeps every file the project already has:
 
    ```bash
-   cp -Rn .agents/mainframe-workflow/templates/new-project/. .
+   mkdir -p .agents
+   cp -n $WF/templates/workflow.md .agents/workflow.md
+   cp -n $WF/templates/AGENTS.md AGENTS.md
+   cp -Rn $WF/templates/new-project/. .
    ```
 
-4. Add the docs recipes, the ignores and the LFS types. This creates any file that is missing:
+   If `AGENTS.md` already existed, add the line from `$WF/templates/AGENTS.md` to it.
+3. Add the docs recipes, the ignores and the LFS types. This creates any file that is missing:
 
    ```bash
-   cat .agents/mainframe-workflow/templates/docs.just >> justfile
-   cat .agents/mainframe-workflow/templates/gitignore >> .gitignore
-   cat .agents/mainframe-workflow/templates/gitattributes >> .gitattributes
+   cat $WF/templates/docs.just >> justfile
+   cat $WF/templates/gitignore >> .gitignore
+   cat $WF/templates/gitattributes >> .gitattributes
    git lfs install
    ```
 
    A project that already has `.claude/settings.json` adds by hand what the scaffold's copy holds: `"autoMemoryEnabled": false`
-   ([Memory](memory.md)) and the SessionStart hook that runs `behind.sh` ([Update](update.md)).
+   ([Memory](memory.md)); the `mainframe` marketplace and `mainframe-workflow@mainframe` plugin, so Claude Code
+   offers the workflow to anyone who opens the project without it ([Setup](setup.md)); and the `Read` rule that lets
+   agents open the workflow's pages without asking.
    An existing project moves its binaries into LFS with `git lfs migrate import --no-rewrite` on the paths the check
    names, and its art into `art/`. Add any binary type the project uses that the list lacks.
 
-5. Replace the block at the top of `.agents/workflow.md` with this layout, the one every Mainframe project uses:
+4. Replace the block at the top of `.agents/workflow.md` with this layout, the one every Mainframe project uses:
 
    ```yaml
    decisions: docs/decisions
@@ -46,12 +51,12 @@ You need a checkout of the [workflow repo](https://github.com/Mainframe-Games/wo
 
    A game on another engine leaves `engine` blank. Then fill in the rest of the file: gates, shipping, commits, git and
    human checks.
-6. Put `@AGENTS.md` in `CLAUDE.md`, and nothing else. Project instructions go in `AGENTS.md`: what the project is, how to build and run it, and its rules.
-7. Replace every `TODO` the scaffold left: `grep -rn TODO docs docs-site/astro.config.mjs`. The site's name is `title` in `docs-site/astro.config.mjs`. An existing project moves its docs into `docs/`, its agent memory into `docs/notes/` ([Memory](memory.md)), and states its facts in the state file.
-8. Build the site: `just docs-build`. The first run creates `docs-site/package-lock.json`. Commit it.
-9. Run `bash .agents/mainframe-workflow/scripts/check.sh`. The install branch may create the state file and the milestones; later branches may not.
-10. Run [Setup](setup.md) if this machine has not: it installs the companion skills.
-11. [Ship](ship.md) it. Then protect the repo and add the check to CI, as the [workflow repo's README](https://github.com/Mainframe-Games/workflow#add-it-to-a-project) says.
+5. Put `@AGENTS.md` in `CLAUDE.md`, and nothing else. Project instructions go in `AGENTS.md`: what the project is, how to build and run it, and its rules.
+6. Replace every `TODO` the scaffold left: `grep -rn TODO docs docs-site/astro.config.mjs`. The site's name is `title` in `docs-site/astro.config.mjs`. An existing project moves its docs into `docs/`, its agent memory into `docs/notes/` ([Memory](memory.md)), and states its facts in the state file.
+7. Build the site: `just docs-build`. The first run creates `docs-site/package-lock.json`. Commit it.
+8. Run `bash $WF/scripts/check.sh`. The install branch may create the state file and the milestones; later branches may not.
+9. Run [Setup](setup.md) if this machine has not: it installs the companion skills.
+10. [Ship](ship.md) it. Then protect the repo and add the check to CI, as the [workflow repo's README](https://github.com/Mainframe-Games/workflow#add-it-to-a-project) says.
 
 ## Done when
 

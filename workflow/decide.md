@@ -2,7 +2,7 @@
 
 Record a decision when the answer to "would a reader in six months ask why?" is yes.
 
-1. Copy `.agents/mainframe-workflow/templates/decision.md` into the decisions folder.
+1. Copy `$WF/templates/decision.md` into the decisions folder.
 2. Name it as `decision_naming` in `.agents/workflow.md` says. If numbered, take the next free number.
 3. Keep to one decision per file.
 

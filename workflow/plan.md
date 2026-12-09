@@ -1,6 +1,6 @@
 # Plan
 
-Write the plan before the code. Copy `.agents/mainframe-workflow/templates/plan.md` into the plans folder as `YYYY-MM-DD-slug.md`.
+Write the plan before the code. Copy `$WF/templates/plan.md` into the plans folder as `YYYY-MM-DD-slug.md`.
 
 - Give it a status header.
 - Cite the docs it relies on.

@@ -1,7 +1,7 @@
 name: tag
 
-# Every release on main gets a v<VERSION> tag: sync warns when the source is
-# not at that tag, and check.sh compares against it.
+# Every release on main gets a v<version> tag, from .claude-plugin/plugin.json:
+# projects pin check.sh to one in CI.
 on:
   push:
     branches: [main]
@@ -17,7 +17,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: |
-          tag="v$(tr -d '[:space:]' < VERSION)"
+          tag="v$(jq -r .version .claude-plugin/plugin.json)"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "$tag already exists at $(git rev-list -n 1 "$tag")"
             exit 0
