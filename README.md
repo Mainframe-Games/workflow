@@ -2,6 +2,8 @@
 
 The development workflow for Mainframe Games projects: how work is sized, proposed, planned, decided and shipped. It is plain Markdown that a person or an agent can follow, thin skills that point at that Markdown, one check script for CI, and one script that has GitHub enforce the Git rules.
 
+Why it is the way it is, and what comes next, is in [docs/](docs/index.md).
+
 **Agent support:** only Claude Code is tested. The Markdown is agent-neutral and `AGENTS.md` is the common entry point, but other agents are untested.
 
 ## The steps
@@ -16,12 +18,14 @@ Read [workflow/README.md](workflow/README.md) first. It holds the size table and
 | Plan | [plan.md](workflow/plan.md) | `mf-plan` | Medium and large work |
 | Decide | [decide.md](workflow/decide.md) | `mf-decide` | A reader in six months would ask why |
 | Ship | [ship.md](workflow/ship.md) | `mf-ship` | Every piece of work ends here |
-| Engine bug | [engine-bug.md](workflow/engine-bug.md) | `mf-engine-bug` | A game hits a bug in the engine |
+| Engine bug | [engine-bug.md](workflow/engine-bug.md) | `mf-engine-bug` | A game hits a bug in the engine, or needs an engine feature |
+| Memory | [memory.md](workflow/memory.md) | `mf-remember` | An agent learns something a later session needs |
 | State sync | [state-sync.md](workflow/state-sync.md) | `mf-state-sync` | The owner asks, and before a release |
+| Setup | [setup.md](workflow/setup.md) | `mf-setup` | Once per machine: the companion skills installed |
 
 ## Add it to a project
 
-For a new project, follow [New project](workflow/new-project.md): it does the steps below and adds `docs/`, the `just docs` site and `memory/`. For an existing project, do the steps below, then steps 3 to 8 of that page.
+For a new project, follow [New project](workflow/new-project.md): it does the steps below and adds the [project layout](workflow/README.md#layout): `art/`, `docs/` with the `just docs` site, `game/`, `builds/`, `tools/`, Git LFS and the Obsidian vault. For an existing project, do the steps below, then steps 3 to 8 of that page.
 
 Agents only see `mf-new-project` once a project has the workflow. So they offer it in a repo without one, install it once per machine as a user skill:
 
@@ -32,7 +36,7 @@ cp -R workflow/skills/mf-new-project ~/.claude/skills/
 Clone this repo at a tag, somewhere outside the project:
 
 ```bash
-git clone --depth 1 --branch v1.5.0 https://github.com/Mainframe-Games/workflow.git
+git clone --depth 1 --branch v1.6.0 https://github.com/Mainframe-Games/workflow.git
 ```
 
 Run sync against the project:
