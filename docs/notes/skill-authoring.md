@@ -18,9 +18,10 @@ skill that breaks the frontmatter rules.
 
 ## Body
 
-- One line: read `.agents/workflow.md`, then the page in `.agents/mainframe-workflow/workflow/`, and follow it.
+- One line: the workflow root (`$WF`) is two folders above the skill's folder; read `.agents/workflow.md`, then the
+  page in `$WF/workflow/`, and follow it.
 - The guide puts details in the skill's own `references/`. Here they live in `workflow/` instead, on purpose: the
-  pages are read by people and by agents without skills, and every skill shares them. The pages follow the guide's
+  pages are read by people on GitHub, and every skill shares them. The pages follow the guide's
   body rules: numbered steps, one term per concept, explicit branches, nothing the agent does without being told.
 - Deterministic or fragile work goes in a script under `scripts/` that prints errors a reader can act on
   (`companions.sh`, `check.sh`).

@@ -14,9 +14,9 @@ engine:
 
 # Project workflow
 
-This project's settings for the [workflow](mainframe-workflow/workflow/README.md). They win over the workflow pages.
+This project's settings for the [workflow](https://github.com/Mainframe-Games/workflow/blob/main/workflow/README.md). They win over the workflow pages.
 
-In the block above, paths are relative to the repo root and a blank value means unused. `decision_naming` is `numbered`, `dated` or `slug`. `layout: standard` checks the [project layout](mainframe-workflow/workflow/README.md#layout), `lfs: required` fails on a binary added or changed outside Git LFS, and `engine: mainframe` requires the `MainframeEngine` NuGet package. Only a [state sync](mainframe-workflow/workflow/state-sync.md) edits `state` and `milestones`.
+In the block above, paths are relative to the repo root and a blank value means unused. `decision_naming` is `numbered`, `dated` or `slug`. `layout: standard` checks the [project layout](https://github.com/Mainframe-Games/workflow/blob/main/workflow/README.md#layout), `lfs: required` fails on a binary added or changed outside Git LFS, and `engine: mainframe` requires the `MainframeEngine` NuGet package. Only a [state sync](https://github.com/Mainframe-Games/workflow/blob/main/workflow/state-sync.md) edits `state` and `milestones`.
 
 ## Gates
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end tests for sync.sh and check.sh, run in throwaway git repos.
+# End-to-end tests for check.sh, protect.sh and companions.sh, run in throwaway
+# git repos, and checks on the plugin and its skills.
 # Bash 3.2 safe: CI runs this under macOS /bin/bash on purpose. The scripts
 # under test run with the same interpreter as this file.
 set -u
@@ -13,8 +14,6 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 # CI sets this on pull requests; check.sh reads it as the branch name.
 unset GITHUB_HEAD_REF
-# No network in tests: the version check reads a local stand-in when a test sets one.
-export MAINFRAME_WORKFLOW_REMOTE=
 
 passed=0
 failed=0
@@ -29,12 +28,14 @@ fail() { # <name> <detail>
   echo "$2" | sed 's/^/    /'
 }
 
-sync() {
-  "$BASH" "$source_dir/scripts/sync.sh" "$@"
+# What a project holds of the workflow: its config.
+install() {
+  mkdir -p .agents
+  cp "$source_dir/templates/workflow.md" .agents/workflow.md
 }
 
 check() {
-  output=$("$BASH" .agents/mainframe-workflow/scripts/check.sh "$@" 2>&1)
+  output=$("$BASH" "$source_dir/scripts/check.sh" "$@" 2>&1)
   status=$?
 }
 
@@ -118,7 +119,7 @@ printf 'old\n' > docs/plans/old-plan.md
 printf 'old [gone](missing.md)\n' > docs/logs/old-log.md
 printf 'Fact. See [the doc](a.md).\n' > docs/state.md
 printf '| M1 | todo |\n' > docs/milestones.md
-sync . >/dev/null 2>&1 || { echo "sync failed in the fixture"; exit 1; }
+install
 git add -A
 git commit -qm base
 git checkout -qb feature
@@ -179,7 +180,7 @@ expect_pass "non-Markdown, README, index and TEMPLATE are skipped"
 
 new_case
 mkdir sub
-output=$(cd sub && "$BASH" ../.agents/mainframe-workflow/scripts/check.sh 2>&1)
+output=$(cd sub && "$BASH" "$source_dir/scripts/check.sh" 2>&1)
 status=$?
 expect "runs from a subfolder" [ "$status" -eq 0 ]
 
@@ -194,44 +195,12 @@ printf 'no frontmatter\n' > .agents/workflow.md
 expect_fail "config without frontmatter fails" "no frontmatter"
 
 new_case
-rm .agents/mainframe-workflow/.lock
-expect_fail "missing lock fails" ".lock missing"
-
-new_case
-rm .agents/mainframe-workflow/workflow/ship.md
-expect_fail "missing locked file fails" "ship.md: locked file missing; edited by hand, fix upstream"
-
-new_case
-rm .claude/skills/mf-ship/SKILL.md
-expect_fail "missing locked skill fails" "mf-ship/SKILL.md: locked file missing"
-
-new_case
-printf 'tweak\n' >> .agents/mainframe-workflow/workflow/ship.md
-expect_fail "hand-edited vendored file fails" "ship.md: hash differs from the lock; edited by hand, fix upstream"
-
-new_case
-printf 'tweak\n' >> .agents/skills/mf-plan/SKILL.md
-expect_fail "hand-edited vendored skill fails" "mf-plan/SKILL.md: hash differs"
-
-new_case
-printf 'extra\n' > .agents/mainframe-workflow/workflow/extra.md
-expect_fail "unlocked vendored file fails" "extra.md: not in the lock"
-
-new_case
-mkdir -p .agents/skills/own
-printf 'own\n' > .agents/skills/own/SKILL.md
-expect_pass "project-owned skill beside the vendored ones passes"
-
-new_case
-to_crlf .agents/mainframe-workflow/workflow/*.md .agents/mainframe-workflow/VERSION \
-  .agents/skills/mf-plan/SKILL.md .agents/mainframe-workflow/.lock .agents/workflow.md
-expect_pass "CRLF does not fail the lock"
+to_crlf .agents/workflow.md
+expect_pass "a CRLF config passes"
 good_decision docs/decisions/0002-next.md
 good_log docs/logs/2026-01-02.md
 to_crlf docs/decisions/0002-next.md docs/logs/2026-01-02.md
 expect_pass "CRLF added files pass"
-printf 'tweak\r\n' >> .agents/mainframe-workflow/workflow/ship.md
-expect_fail "CRLF does not hide an edit" "ship.md: hash differs"
 
 # check.sh: decisions
 
@@ -443,7 +412,7 @@ expect_pass "a state-sync branch may edit both"
 
 new_case
 printf 'More.\n' >> docs/state.md
-output=$(GITHUB_HEAD_REF=state-sync-x "$BASH" .agents/mainframe-workflow/scripts/check.sh 2>&1)
+output=$(GITHUB_HEAD_REF=state-sync-x "$BASH" "$source_dir/scripts/check.sh" 2>&1)
 status=$?
 expect "CI's GITHUB_HEAD_REF names the branch" [ "$status" -eq 0 ]
 
@@ -456,15 +425,14 @@ printf '# Mine\n' > docs/index.md
 git add -A
 git commit -qm init
 git checkout -qb feature/new-project
-sync . >/dev/null 2>&1
-cp -Rn .agents/mainframe-workflow/templates/new-project/. . 2>/dev/null
+install
+cp -Rn "$source_dir/templates/new-project/." . 2>/dev/null
 set_config state docs/state.md
 set_config milestones docs/milestones.md
 expect_pass "the install branch may create the state file and the milestones"
 expect "the scaffold brings the docs site" [ -f docs-site/astro.config.mjs ]
 expect "the scaffold brings the state file" [ -f docs/state.md ]
 expect "the scaffold keeps the project's own files" grep -qx '# Mine' docs/index.md
-expect "the docs recipes are vendored" [ -f .agents/mainframe-workflow/templates/docs.just ]
 git add -A
 git commit -qm install
 git checkout -q main
@@ -479,10 +447,10 @@ layout_project() {
   git symbolic-ref HEAD refs/heads/main
   git commit -q --allow-empty -m init
   git checkout -qb feature/new-project
-  sync . >/dev/null 2>&1
-  cp -Rn .agents/mainframe-workflow/templates/new-project/. . 2>/dev/null
-  cat .agents/mainframe-workflow/templates/gitignore >> .gitignore
-  cat .agents/mainframe-workflow/templates/gitattributes >> .gitattributes
+  install
+  cp -Rn "$source_dir/templates/new-project/." . 2>/dev/null
+  cat "$source_dir/templates/gitignore" >> .gitignore
+  cat "$source_dir/templates/gitattributes" >> .gitattributes
   set_config decisions docs/decisions
   set_config plans docs/plans
   set_config logs docs/logs
@@ -495,6 +463,9 @@ layout_project() {
 layout_project
 expect_pass "the scaffold passes its own layout and LFS gates"
 expect "the scaffold turns off auto memory" grep -q '"autoMemoryEnabled": false' .claude/settings.json
+expect "the scaffold enables the workflow plugin" grep -q '"mainframe-workflow@mainframe": true' .claude/settings.json
+expect "the scaffold names the marketplace" grep -q '"repo": "Mainframe-Games/workflow"' .claude/settings.json
+expect "the scaffold lets agents read the plugin" grep -qF 'Read(~/.claude/plugins/cache/mainframe/**)' .claude/settings.json
 expect "the scaffold brings the vault" [ -f docs/.obsidian/app.json ]
 
 layout_project
@@ -510,7 +481,7 @@ expect_fail "builds/ stays out of git" "builds/: tracked files"
 layout_project
 printf '{}\n' > .claude/settings.json
 expect_fail "layout needs auto memory off" "autoMemoryEnabled"
-expect_fail "layout needs the update hook" "no SessionStart hook running behind.sh"
+expect_fail "layout needs the workflow plugin" "mainframe-workflow@mainframe not in enabledPlugins"
 
 layout_project
 set_config layout odd
@@ -612,35 +583,6 @@ set_config logs ""
 check --pending
 expect "pending without logs fails" [ "$status" -eq 1 ]
 
-# check.sh: newer release
-
-upstream=$work/upstream
-git init -q --bare "$upstream"
-tag_upstream() { # <tag...>
-  local tag
-  for tag in "$@"; do
-    git -C "$fixture" push -q "$upstream" "HEAD:refs/tags/$tag" 2>/dev/null
-  done
-}
-version=$(tr -d '\r\n' < "$fixture/.agents/mainframe-workflow/VERSION")
-major=${version%%.*}
-
-new_case
-tag_upstream "v$version" v0.9.0 vnot-a-version
-MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "current release passes"
-expect_not "current release does not warn" contains "$output" "is behind"
-
-new_case
-tag_upstream "v$major.99.0" "v$major.100.0"
-MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "a newer release only warns"
-expect "a newer release names the newest" contains "$output" "warning: workflow $version is behind v$major.100.0"
-MAINFRAME_WORKFLOW_REMOTE=$upstream expect_pass "pending also warns" --pending
-expect "pending names the newest release" contains "$output" "is behind v$major.100.0"
-
-new_case
-MAINFRAME_WORKFLOW_REMOTE=$work/nowhere expect_pass "an unreachable remote passes"
-expect_not "an unreachable remote does not warn" contains "$output" "warning"
-
 # check.sh: base
 
 new_case
@@ -667,155 +609,6 @@ expect_fail "--base with a bad ref fails" "base not found: nope" --base nope
 new_case
 git branch -qD main
 expect_fail "no base fails" "no base found"
-
-# sync.sh
-
-new_project
-sync . >/dev/null 2>&1
-expect "agents skills written" [ -f .agents/skills/mf-start/SKILL.md ]
-expect "claude skills written" [ -f .claude/skills/mf-engine-bug/SKILL.md ]
-expect "workflow written" [ -f .agents/mainframe-workflow/workflow/README.md ]
-expect "templates written" [ -f .agents/mainframe-workflow/templates/AGENTS.md ]
-expect "check written" [ -f .agents/mainframe-workflow/scripts/check.sh ]
-expect "VERSION written" [ -f .agents/mainframe-workflow/VERSION ]
-expect "config created" [ -f .agents/workflow.md ]
-expect "AGENTS.md created" [ -f AGENTS.md ]
-expect_not "CLAUDE.md not created" [ -e CLAUDE.md ]
-expect_not "sync.sh not vendored" [ -e .agents/mainframe-workflow/scripts/sync.sh ]
-expect "lock header" [ "$(head -n 1 .agents/mainframe-workflow/.lock)" = "# mainframe-workflow $(cat "$source_dir/VERSION")" ]
-paths=$(tail -n +2 .agents/mainframe-workflow/.lock | sed 's/^[0-9a-f]\{64\}  //')
-expect "lock lines are sha, two spaces, path" [ "$(tail -n +2 .agents/mainframe-workflow/.lock | grep -cvE '^[0-9a-f]{64}  [^ ]+$')" -eq 0 ]
-expect "lock sorted with LC_ALL=C" [ "$paths" = "$(printf '%s\n' "$paths" | LC_ALL=C sort)" ]
-expect_not "lock has no project-owned files" contains "$paths" ".agents/workflow.md"
-expect "lock paths are relative" [ -z "$(printf '%s\n' "$paths" | grep '^/')" ]
-
-new_project
-sync . --agents claude >/dev/null 2>&1
-expect "--agents claude writes claude" [ -f .claude/skills/mf-plan/SKILL.md ]
-expect_not "--agents claude skips agents" [ -e .agents/skills ]
-sync . --agents agents >/dev/null 2>&1
-expect "--agents agents writes agents" [ -f .agents/skills/mf-plan/SKILL.md ]
-expect_not "switching targets removes the old one" [ -e .claude ]
-
-new_project
-output=$(sync . --agents agents,cursor 2>&1)
-status=$?
-expect "unknown agent target exits 1" [ "$status" -eq 1 ]
-expect "unknown agent target says so" contains "$output" "unknown agent target: 'cursor'"
-expect_not "unknown agent target writes nothing" [ -e .agents ]
-output=$(sync . --agents "" 2>&1)
-expect "empty agent target fails" contains "$output" "no agent target given"
-output=$(sync "$work/nowhere" 2>&1)
-expect "missing project fails" contains "$output" "project not found"
-output=$(sync 2>&1)
-expect "no project prints usage" contains "$output" "usage: sync.sh"
-output=$(sync . --nope 2>&1)
-expect "unknown option prints usage" contains "$output" "usage: sync.sh"
-output=$(sync "$source_dir" 2>&1)
-expect "syncing onto this repo fails" contains "$output" "project is this repo"
-
-new_project
-sync . >/dev/null 2>&1
-printf 'mine\n' > .agents/workflow.md
-sync . >/dev/null 2>&1
-expect "second sync keeps the config" [ "$(cat .agents/workflow.md)" = mine ]
-
-new_project
-printf '# Mine\n' > AGENTS.md
-output=$(sync . 2>&1)
-expect "existing AGENTS.md left alone" [ "$(cat AGENTS.md)" = "# Mine" ]
-expect "missing pointer is printed" contains "$output" 'Read `.agents/workflow.md`'
-sync . >/dev/null 2>&1
-printf 'See `.agents/workflow.md`.\n' > AGENTS.md
-output=$(sync . 2>&1)
-expect_not "existing pointer prints nothing" contains "$output" "Add this line"
-
-new_project
-printf 'mine\n' > CLAUDE.md
-output=$(sync . 2>&1)
-expect "CLAUDE.md untouched" [ "$(cat CLAUDE.md)" = mine ]
-expect "CLAUDE.md without AGENTS.md gets a reminder" contains "$output" "does not point to AGENTS.md"
-
-new_project
-output=$(sync . 2>&1)
-expect "no CLAUDE.md gets a reminder" contains "$output" "@AGENTS.md"
-expect_not "the reminder creates nothing" [ -e CLAUDE.md ]
-
-new_project
-printf '@AGENTS.md\n' > CLAUDE.md
-output=$(sync . 2>&1)
-expect_not "CLAUDE.md with the pointer gets no reminder" contains "$output" "does not point to AGENTS.md"
-
-new_project
-output=$(sync . --agents agents 2>&1)
-expect_not "no reminder without claude skills" contains "$output" "does not point to AGENTS.md"
-
-new_project
-mkdir -p .agents/skills/own
-printf 'own\n' > .agents/skills/own/SKILL.md
-sync . >/dev/null 2>&1
-sync . >/dev/null 2>&1
-expect "project-owned skill survives sync" [ -f .agents/skills/own/SKILL.md ]
-
-new_project
-sync . >/dev/null 2>&1
-printf 'tweak\n' >> .agents/mainframe-workflow/workflow/ship.md
-sync . >/dev/null 2>&1
-git add -A
-git commit -qm base
-expect_pass "sync repairs a hand edit" --base HEAD
-
-new_project
-sync . >/dev/null 2>&1
-printf 'keep\n' > outside.md
-printf 'keep\n' > ../outside.md
-printf '%s  %s\n%s  %s\n%s  %s\n' x outside.md x ../outside.md x .agents/../outside.md \
-  >> .agents/mainframe-workflow/.lock
-output=$(sync . 2>&1)
-expect "lock cannot delete project files" [ -f outside.md ]
-expect "lock cannot delete outside the project" [ -f ../outside.md ]
-expect "ignored lock paths warn" contains "$output" "ignoring lock path: ../outside.md"
-rm ../outside.md
-
-new_project
-printf '.claude/\n' > .gitignore
-output=$(sync . 2>&1)
-expect "gitignored install warns" contains "$output" "gitignored in the project"
-expect "gitignored install names the file" contains "$output" ".claude/skills/mf-plan/SKILL.md"
-
-new_project
-output=$(sync . 2>&1)
-expect_not "no gitignore warning without need" contains "$output" "gitignored"
-
-# Upstream changes need a source of their own.
-cp -R "$source_dir" "$work/source"
-rm -rf "$work/source/.git"
-source_copy=$work/source
-version=$(cat "$source_dir/VERSION")
-(cd "$source_copy" && git init -q && git add -A && git commit -qm source && git tag "v$version")
-
-new_project
-git commit -q --allow-empty -m base
-"$BASH" "$source_copy/scripts/sync.sh" . >/dev/null 2>&1
-git add -A
-git commit -qm install
-rm "$source_copy/workflow/decide.md"
-rm -r "$source_copy/skills/mf-decide"
-output=$("$BASH" "$source_copy/scripts/sync.sh" . 2>&1)
-expect_not "dropped page removed" [ -e .agents/mainframe-workflow/workflow/decide.md ]
-expect_not "dropped skill removed" [ -e .agents/skills/mf-decide ]
-expect_not "dropped claude skill removed" [ -e .claude/skills/mf-decide ]
-expect "resync warns about the dirty source" contains "$output" "source is not at tag v$version"
-git add -A
-git commit -qm update
-expect_pass "project passes after an upstream drop" --base HEAD~1
-
-(cd "$source_copy" && git add -A && git commit -qm drop)
-output=$("$BASH" "$source_copy/scripts/sync.sh" . 2>&1)
-expect "warns when the source is past the tag" contains "$output" "source is not at tag v$version"
-(cd "$source_copy" && git tag -f "v$version" >/dev/null)
-output=$("$BASH" "$source_copy/scripts/sync.sh" . 2>&1)
-expect_not "no warning at the tag" contains "$output" "source is not at tag"
 
 # protect.sh, against a stand-in for gh
 
@@ -879,8 +672,6 @@ protect repo
 expect "protect needs owner/repo" [ "$status" -eq 2 ]
 expect "protect prints usage" contains "$output" "usage: protect.sh"
 
-expect_not "protect is not vendored" [ -e "$fixture/.agents/mainframe-workflow/scripts/protect.sh" ]
-expect "companions is vendored" [ -x "$fixture/.agents/mainframe-workflow/scripts/companions.sh" ]
 
 # companions.sh against a stand-in claude: CLAUDE_PLUGINS is "<id> <enabled>" lines,
 # CLAUDE_MARKETS the configured marketplace names.
@@ -912,11 +703,12 @@ companions() { # [args]
   calls=$(cat "$CLAUDE_LOG")
 }
 
-all_on="superpowers@claude-plugins-official true
+all_on="mainframe-workflow@mainframe true
+superpowers@claude-plugins-official true
 mattpocock-skills@claude-plugins-official true
 ponytail@ponytail true"
 
-export CLAUDE_PLUGINS=$all_on CLAUDE_MARKETS="claude-plugins-official ponytail"
+export CLAUDE_PLUGINS=$all_on CLAUDE_MARKETS="mainframe claude-plugins-official ponytail"
 companions
 expect "companions pass when all are on" [ "$status" -eq 0 ]
 expect "companions say all are installed" contains "$output" "all companions installed"
@@ -927,6 +719,7 @@ companions
 expect "companions fail when one is missing" [ "$status" -eq 1 ]
 expect "companions name a disabled one" contains "$output" "disabled  superpowers@claude-plugins-official"
 expect "companions name a missing one" contains "$output" "missing   ponytail@ponytail"
+expect "companions name a missing workflow plugin" contains "$output" "missing   mainframe-workflow@mainframe"
 expect_not "the check installs nothing" contains "$calls" "install"
 
 companions --install
@@ -935,6 +728,8 @@ expect "install enables a disabled one" contains "$calls" "plugin enable superpo
 expect "install adds a missing marketplace" contains "$calls" "plugin marketplace add DietrichGebert/ponytail"
 expect_not "install keeps a known marketplace" contains "$calls" "marketplace add anthropics/claude-plugins-official"
 expect "install installs a missing one" contains "$calls" "plugin install mattpocock-skills@claude-plugins-official"
+expect "install adds the workflow marketplace" contains "$calls" "plugin marketplace add Mainframe-Games/workflow"
+expect "install installs the workflow plugin" contains "$calls" "plugin install mainframe-workflow@mainframe"
 expect_not "install skips the disabled one's install" contains "$calls" "plugin install superpowers"
 
 companions --bogus
@@ -944,72 +739,6 @@ output=$(PATH=/usr/bin:/bin "$BASH" "$source_dir/scripts/companions.sh" 2>&1)
 status=$?
 expect "companions need claude" [ "$status" -eq 1 ]
 expect "companions say claude is needed" contains "$output" "need claude"
-
-# update.sh: an old install, pushed to a bare remote, updated through a worktree.
-version=$(tr -d '[:space:]' < "$source_dir/VERSION")
-update() { # [project]
-  : > "$GH_LOG"
-  output=$(PATH="$work/bin:$PATH" "$BASH" "$source_dir/scripts/update.sh" "$@" 2>&1)
-  status=$?
-  calls=$(cat "$GH_LOG")
-}
-
-remote_has() { # <ref>
-  git -C "$work/origin.git" rev-parse -q --verify "$1" >/dev/null
-}
-
-rm -rf "$work/origin.git" "$work/seed" "$work/updated" "$work/plain"
-git init -q --bare "$work/origin.git"
-git -C "$work/origin.git" symbolic-ref HEAD refs/heads/main
-mkdir "$work/seed"
-cd "$work/seed" || exit 1
-git init -q
-git symbolic-ref HEAD refs/heads/main
-sync . >/dev/null 2>&1
-printf '0.0.1\n' > .agents/mainframe-workflow/VERSION
-grep -v '^layout:' .agents/workflow.md > .agents/workflow.md.new && mv .agents/workflow.md.new .agents/workflow.md
-git add -A
-git commit -qm old
-git push -q "$work/origin.git" main
-git clone -q "$work/origin.git" "$work/updated"
-cd "$work/updated" || exit 1
-git checkout -qb feature/mine
-printf 'wip\n' > wip.txt
-
-update
-expect "update passes" [ "$status" -eq 0 ]
-expect "update pushes the update branch" remote_has "refs/heads/workflow-v$version"
-expect "the branch carries the new version" [ "$(git -C "$work/origin.git" show "workflow-v$version:.agents/mainframe-workflow/VERSION" | tr -d '[:space:]')" = "$version" ]
-expect "update opens a PR against the default branch" contains "$calls" "pr create --base main --head workflow-v$version"
-expect "the PR names new workflow.md keys" contains "$calls" '`layout`'
-expect "the checkout stays on its branch" [ "$(git symbolic-ref --short HEAD)" = feature/mine ]
-expect "uncommitted files survive" [ -f wip.txt ]
-expect "the worktree is removed" [ "$(git worktree list | wc -l | tr -d ' ')" = 1 ]
-
-update
-expect "a second run passes" [ "$status" -eq 0 ]
-expect "a second run skips the pushed branch" contains "$output" "already pushed"
-expect_not "a second run opens no PR" contains "$calls" "pr create"
-
-mkdir "$work/plain"
-update "$work/plain"
-expect "a project without the workflow is skipped" contains "$output" "no workflow"
-printf '%s\n' "$version" > "$work/seed/.agents/mainframe-workflow/VERSION"
-update "$work/seed"
-expect "a current project is skipped" contains "$output" "already $version"
-
-update a b
-expect "update takes one project" [ "$status" -eq 2 ]
-
-# behind.sh, as the SessionStart hook runs it
-tag_upstream v0.5.0
-expect "behind.sh is vendored" [ -x "$work/updated/.agents/mainframe-workflow/scripts/behind.sh" ]
-output=$(MAINFRAME_WORKFLOW_REMOTE=$upstream "$BASH" "$work/updated/.agents/mainframe-workflow/scripts/behind.sh")
-expect "behind.sh names the newer release and the Update page" contains "$output" "workflow 0.0.1 is behind v"
-expect "behind.sh points at mf-update" contains "$output" "update.md (mf-update)"
-output=$(MAINFRAME_WORKFLOW_REMOTE=$work/nowhere "$BASH" "$work/updated/.agents/mainframe-workflow/scripts/behind.sh"; echo "exit $?")
-expect "behind.sh is silent and exits 0 offline" [ "$output" = "exit 0" ]
-cd "$work" || exit 1
 
 # Skills follow https://github.com/mgechev/skills-best-practices: docs/notes/skill-authoring.md
 for skill in "$source_dir"/skills/*/SKILL.md; do
@@ -1026,7 +755,22 @@ for skill in "$source_dir"/skills/*/SKILL.md; do
   expect "$dir: description says when not to" contains "$description" "Don't use"
   expect_not "$dir: description is plain YAML (no ': ')" contains "$description" ": "
   expect "$dir: SKILL.md is under 500 lines" [ "$(wc -l < "$skill")" -lt 500 ]
+  page=$(grep -oE '\$WF/workflow/[a-z-]+\.md' "$skill" | head -n 1)
+  expect "$dir: names a page under \$WF" [ -n "$page" ]
+  expect "$dir: its page exists" [ -f "$source_dir/${page#\$WF/}" ]
 done
+
+# The plugin: this repo is the marketplace, and its root is the plugin.
+plugin=$source_dir/.claude-plugin/plugin.json
+market=$source_dir/.claude-plugin/marketplace.json
+version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$plugin")
+expect "plugin version is semver" grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$version"
+expect "plugin is mainframe-workflow" grep -q '"name": "mainframe-workflow"' "$plugin"
+expect "marketplace is mainframe" grep -q '^  "name": "mainframe",$' "$market"
+expect "marketplace lists the plugin at the root" grep -q '"source": "./"' "$market"
+expect "the CI example pins the current release" grep -qF -- "--branch v$version " "$source_dir/README.md"
+expect_not "nothing points at a vendored copy" grep -rqF '.agents/mainframe-workflow' \
+  "$source_dir/workflow" "$source_dir/skills" "$source_dir/templates" "$source_dir/scripts"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

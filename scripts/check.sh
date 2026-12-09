@@ -8,8 +8,6 @@
 set -u
 
 config=.agents/workflow.md
-vendor=.agents/mainframe-workflow
-lock=$vendor/.lock
 
 errors=0
 
@@ -49,7 +47,6 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-script_dir=$(cd "$(dirname "$0")" && pwd -P)
 root=$(git rev-parse --show-toplevel) || die "not in a git repo"
 cd "$root" || die "cannot enter $root"
 
@@ -69,19 +66,6 @@ else
   [ -n "$base" ] || die "no base found: fetch the default branch or pass --base <ref>"
 fi
 merge_base=$(git merge-base "$base" HEAD 2>/dev/null) || merge_base=$base
-
-if command -v sha256sum >/dev/null 2>&1; then
-  sha() { sha256sum; }
-elif command -v shasum >/dev/null 2>&1; then
-  sha() { shasum -a 256; }
-else
-  die "need sha256sum or shasum"
-fi
-
-# Hash without carriage returns so Windows checkouts match.
-hash_file() {
-  tr -d '\r' < "$1" | sha | cut -d' ' -f1
-}
 
 # The file without carriage returns or fenced code.
 body() {
@@ -165,17 +149,13 @@ case "$engine" in
   *) error "$config: bad engine: $engine (want mainframe or blank)" ;;
 esac
 
-# Warn when a newer workflow release exists: behind.sh, vendored beside this.
-behind=
-[ -f "$script_dir/behind.sh" ] && behind=$("$BASH" "$script_dir/behind.sh")
-[ -n "$behind" ] && warning "$behind"
-
 # The State changes of every log added since the last state sync: the newest
-# commit whose subject starts "State: sync", or else the install.
+# commit whose subject starts "State: sync", or else the install: the commit
+# that added the config.
 if [ "$pending" -eq 1 ]; then
   [ -n "$logs" ] || die "no logs folder in $config"
   since=$(git log -1 --format=%H -E --grep='^State: sync' HEAD)
-  [ -n "$since" ] || since=$(git log --diff-filter=A --format=%H -- "$vendor/VERSION" | tail -n 1)
+  [ -n "$since" ] || since=$(git log --diff-filter=A --format=%H -- "$config" | tail -n 1)
   [ -n "$since" ] || die "no state sync or install commit yet"
   added_logs=$( {
     git -c core.quotePath=false diff --name-only --diff-filter=A "$since" -- "$logs"
@@ -201,33 +181,6 @@ if [ "$pending" -eq 1 ]; then
   exit 0
 fi
 
-if [ ! -f "$lock" ]; then
-  error "$lock missing"
-else
-  locked=
-  while IFS= read -r line; do
-    line=${line%$'\r'}
-    case "$line" in
-      '' | '#'*) continue ;;
-    esac
-    want=${line%%  *}
-    path=${line#*  }
-    locked="$locked$path
-"
-    if [ ! -f "$path" ]; then
-      error "$path: locked file missing; edited by hand, fix upstream"
-    elif [ "$(hash_file "$path")" != "$want" ]; then
-      error "$path: hash differs from the lock; edited by hand, fix upstream"
-    fi
-  done < "$lock"
-
-  while IFS= read -r path; do
-    [ "$path" = "$lock" ] && continue
-    grep -qxF -- "$path" <<< "$locked" ||
-      error "$path: not in the lock; added by hand, fix upstream"
-  done < <(find "$vendor" -type f)
-fi
-
 # The project layout: workflow/README.md#layout.
 check_layout() {
   local dir
@@ -238,8 +191,8 @@ check_layout() {
   [ -z "$(git ls-files builds)" ] || error "builds/: tracked files; exports stay out of git"
   grep -qE '"autoMemoryEnabled"[[:space:]]*:[[:space:]]*false' .claude/settings.json 2>/dev/null ||
     error ".claude/settings.json: set \"autoMemoryEnabled\": false; agent memory goes in docs/notes"
-  grep -qF 'scripts/behind.sh' .claude/settings.json 2>/dev/null ||
-    error ".claude/settings.json: no SessionStart hook running behind.sh; copy it from the new-project template"
+  grep -qE '"mainframe-workflow@mainframe"[[:space:]]*:[[:space:]]*true' .claude/settings.json 2>/dev/null ||
+    error ".claude/settings.json: mainframe-workflow@mainframe not in enabledPlugins; copy it from the new-project template"
 }
 
 # A Mainframe Engine game takes the engine from its NuGet package.
@@ -395,7 +348,7 @@ check_shared() { # <file>
     *state-sync*) return ;;
   esac
   # The install branch creates them: new-project.md.
-  git cat-file -e "$merge_base:$vendor/VERSION" 2>/dev/null || return
+  git cat-file -e "$merge_base:$config" 2>/dev/null || return
   if git cat-file -e "$merge_base:$file" 2>/dev/null &&
     [ "$(git show "$merge_base:$file" | without_targets)" = "$(without_targets < "$file")" ]; then
     return

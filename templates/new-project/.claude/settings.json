@@ -1,16 +1,17 @@
 {
   "autoMemoryEnabled": false,
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.agents/mainframe-workflow/scripts/behind.sh\""
-          }
-        ]
+  "permissions": {
+    "allow": ["Read(~/.claude/plugins/cache/mainframe/**)"]
+  },
+  "extraKnownMarketplaces": {
+    "mainframe": {
+      "source": {
+        "source": "github",
+        "repo": "Mainframe-Games/workflow"
       }
-    ]
+    }
+  },
+  "enabledPlugins": {
+    "mainframe-workflow@mainframe": true
   }
 }

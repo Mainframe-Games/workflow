@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Check that the companion plugins of workflow/README.md#companion-skills are
-# installed and enabled in Claude Code. With --install, add the missing
-# marketplaces, install the missing plugins and enable disabled ones.
+# Check that the workflow plugin and the companion plugins of
+# workflow/README.md#companion-skills are installed and enabled in Claude Code.
+# With --install, add the missing marketplaces, install the missing plugins and
+# enable disabled ones.
 # User scope on purpose: companions follow the person, not the project.
 # Bash 3.2 safe: macOS still ships it.
 set -euo pipefail
@@ -24,9 +25,10 @@ case "${1-}" in
 esac
 [ $# -le 1 ] || usage
 
-# <plugin>@<marketplace> <marketplace's GitHub repo>. Keep in step with the
-# Companion skills table in workflow/README.md.
-companions='superpowers@claude-plugins-official anthropics/claude-plugins-official
+# <plugin>@<marketplace> <marketplace's GitHub repo>: the workflow itself, then
+# the Companion skills table in workflow/README.md. Keep them in step.
+companions='mainframe-workflow@mainframe Mainframe-Games/workflow
+superpowers@claude-plugins-official anthropics/claude-plugins-official
 mattpocock-skills@claude-plugins-official anthropics/claude-plugins-official
 ponytail@ponytail DietrichGebert/ponytail'
 
