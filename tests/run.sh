@@ -458,11 +458,11 @@ git commit -qm init
 git checkout -qb feature/new-project
 sync . >/dev/null 2>&1
 cp -Rn .agents/mainframe-workflow/templates/new-project/. . 2>/dev/null
-set_config state memory/context/current-state.md
+set_config state docs/state.md
 set_config milestones docs/milestones.md
 expect_pass "the install branch may create the state file and the milestones"
 expect "the scaffold brings the docs site" [ -f docs-site/astro.config.mjs ]
-expect "the scaffold brings the state file" [ -f memory/context/current-state.md ]
+expect "the scaffold brings the state file" [ -f docs/state.md ]
 expect "the scaffold keeps the project's own files" grep -qx '# Mine' docs/index.md
 expect "the docs recipes are vendored" [ -f .agents/mainframe-workflow/templates/docs.just ]
 git add -A
@@ -470,8 +470,99 @@ git commit -qm install
 git checkout -q main
 git merge -q --ff-only feature/new-project
 git checkout -qb feature/next
-printf -- '- More.\n' >> memory/context/current-state.md
+printf -- '- More.\n' >> docs/state.md
 expect_fail "after the install, a feature branch may not edit the state file" "edited outside a state sync"
+
+# The project layout, LFS and engine gates: a project set up by new-project.md
+layout_project() {
+  new_project
+  git symbolic-ref HEAD refs/heads/main
+  git commit -q --allow-empty -m init
+  git checkout -qb feature/new-project
+  sync . >/dev/null 2>&1
+  cp -Rn .agents/mainframe-workflow/templates/new-project/. . 2>/dev/null
+  cat .agents/mainframe-workflow/templates/gitignore >> .gitignore
+  cat .agents/mainframe-workflow/templates/gitattributes >> .gitattributes
+  set_config decisions docs/decisions
+  set_config plans docs/plans
+  set_config logs docs/logs
+  set_config state docs/state.md
+  set_config milestones docs/milestones.md
+  set_config layout standard
+  set_config lfs required
+}
+
+layout_project
+expect_pass "the scaffold passes its own layout and LFS gates"
+expect "the scaffold turns off auto memory" grep -q '"autoMemoryEnabled": false' .claude/settings.json
+expect "the scaffold brings the vault" [ -f docs/.obsidian/app.json ]
+
+layout_project
+rmdir tools 2>/dev/null || rm -rf tools
+expect_fail "layout needs tools/" "tools/ missing"
+
+layout_project
+mkdir -p builds
+printf 'x\n' > builds/game.txt
+git add -f builds/game.txt
+expect_fail "builds/ stays out of git" "builds/: tracked files"
+
+layout_project
+printf '{}\n' > .claude/settings.json
+expect_fail "layout needs auto memory off" "autoMemoryEnabled"
+
+layout_project
+set_config layout odd
+expect_fail "a bad layout value fails" "bad layout: odd"
+
+layout_project
+printf -- '---\ntype: gotcha\nsummary: Short.\n---\n\n# Ok\n\nSee [[milestones]].\n' > docs/notes/good-note.md
+expect_pass "a good note passes"
+printf -- '---\ntype: idea\nsummary: Short.\n---\n\n# Bad\n' > docs/notes/bad-type.md
+expect_fail "a note needs a known type" "note needs frontmatter type"
+rm docs/notes/bad-type.md
+printf -- '---\ntype: gotcha\n---\n\n# Bad\n' > docs/notes/no-summary.md
+expect_fail "a note needs a summary" "note missing frontmatter summary"
+rm docs/notes/no-summary.md
+printf 'raw\n' > docs/inbox/thought.md
+expect_fail "an inbox page is dated" "bad inbox name"
+
+layout_project
+mkdir -p docs/design docs/images
+printf '# Physics\n' > docs/design/physics.md
+printf 'x' > docs/images/shot.png
+printf '# Note\n\n[[Physics|the physics]], [[design/physics#Bodies]], [[#Here]], ![[shot.png]], `[[not-a-link]]`.\n' > docs/design/links.md
+expect_pass "wikilinks resolve like Obsidian"
+printf '# Bad\n\n[[nowhere]]\n' > docs/design/broken.md
+expect_fail "a broken wikilink fails" "broken link: [[nowhere]]"
+rm docs/design/broken.md
+printf '# Other physics\n' > docs/notes/physics.md
+expect_fail "an ambiguous wikilink fails" "ambiguous link: [[Physics]]"
+
+layout_project
+printf 'a\0b' > tools/blob.bin
+expect_fail "a binary outside LFS fails" "tools/blob.bin: binary outside Git LFS"
+rm tools/blob.bin
+printf 'a\0b' > tools/icon.png
+expect_pass "a binary under an LFS pattern passes"
+set_config lfs ''
+printf 'a\0b' > tools/blob.bin
+expect_pass "without lfs: required, binaries pass"
+
+layout_project
+set_config engine mainframe
+mkdir -p game/Game
+printf '<Project>\n</Project>\n' > game/Game/Game.csproj
+expect_fail "a Mainframe game needs the package" "no PackageReference to MainframeEngine"
+printf '<Project>\n  <ItemGroup>\n    <PackageReference Include="MainframeEngine" Version="1.0.0" />\n  </ItemGroup>\n</Project>\n' > game/Game/Game.csproj
+expect_pass "the engine package passes"
+printf '<Project>\n  <ItemGroup>\n    <ProjectReference Include="../../engine/MainframeEngine/MainframeEngine.csproj" />\n  </ItemGroup>\n</Project>\n' > game/Game/Tools.csproj
+expect_fail "a reference to an engine checkout fails" "ProjectReference to an engine checkout"
+rm game/Game/Tools.csproj
+printf '[submodule "engine"]\n\tpath = engine\n\turl = https://github.com/Mainframe-Games/mainframe-engine.git\n' > .gitmodules
+expect_fail "an engine submodule fails" "an engine submodule"
+printf '[submodule "x"]\n\tpath = x\n\turl = https://github.com/Mainframe-Games/mainframe-engine-showcase.git\n' > .gitmodules
+expect_pass "another Mainframe submodule passes"
 
 new_case
 printf 'Fact. See [the doc](moved/a.md).\n' > docs/state.md
@@ -788,6 +879,87 @@ expect "protect needs owner/repo" [ "$status" -eq 2 ]
 expect "protect prints usage" contains "$output" "usage: protect.sh"
 
 expect_not "protect is not vendored" [ -e "$fixture/.agents/mainframe-workflow/scripts/protect.sh" ]
+expect "companions is vendored" [ -x "$fixture/.agents/mainframe-workflow/scripts/companions.sh" ]
+
+# companions.sh against a stand-in claude: CLAUDE_PLUGINS is "<id> <enabled>" lines,
+# CLAUDE_MARKETS the configured marketplace names.
+cat > "$work/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$CLAUDE_LOG"
+case "$*" in
+  "plugin list --json")
+    echo "["
+    printf '%s\n' "$CLAUDE_PLUGINS" | while read -r id on; do
+      [ -n "$id" ] && printf '  {\n    "id": "%s",\n    "scope": "user",\n    "enabled": %s,\n  },\n' "$id" "$on"
+    done
+    echo "]"
+    ;;
+  "plugin marketplace list --json")
+    echo "["
+    for n in $CLAUDE_MARKETS; do printf '  {\n    "name": "%s",\n  },\n' "$n"; done
+    echo "]"
+    ;;
+esac
+EOF
+chmod +x "$work/bin/claude"
+export CLAUDE_LOG=$work/claude.log
+
+companions() { # [args]
+  : > "$CLAUDE_LOG"
+  output=$(PATH="$work/bin:$PATH" "$BASH" "$source_dir/scripts/companions.sh" "$@" 2>&1)
+  status=$?
+  calls=$(cat "$CLAUDE_LOG")
+}
+
+all_on="superpowers@claude-plugins-official true
+mattpocock-skills@claude-plugins-official true
+ponytail@ponytail true"
+
+export CLAUDE_PLUGINS=$all_on CLAUDE_MARKETS="claude-plugins-official ponytail"
+companions
+expect "companions pass when all are on" [ "$status" -eq 0 ]
+expect "companions say all are installed" contains "$output" "all companions installed"
+
+export CLAUDE_PLUGINS="superpowers@claude-plugins-official false
+other@elsewhere true" CLAUDE_MARKETS="claude-plugins-official"
+companions
+expect "companions fail when one is missing" [ "$status" -eq 1 ]
+expect "companions name a disabled one" contains "$output" "disabled  superpowers@claude-plugins-official"
+expect "companions name a missing one" contains "$output" "missing   ponytail@ponytail"
+expect_not "the check installs nothing" contains "$calls" "install"
+
+companions --install
+expect "companions install passes" [ "$status" -eq 0 ]
+expect "install enables a disabled one" contains "$calls" "plugin enable superpowers@claude-plugins-official"
+expect "install adds a missing marketplace" contains "$calls" "plugin marketplace add DietrichGebert/ponytail"
+expect_not "install keeps a known marketplace" contains "$calls" "marketplace add anthropics/claude-plugins-official"
+expect "install installs a missing one" contains "$calls" "plugin install mattpocock-skills@claude-plugins-official"
+expect_not "install skips the disabled one's install" contains "$calls" "plugin install superpowers"
+
+companions --bogus
+expect "companions reject an unknown flag" [ "$status" -eq 2 ]
+
+output=$(PATH=/usr/bin:/bin "$BASH" "$source_dir/scripts/companions.sh" 2>&1)
+status=$?
+expect "companions need claude" [ "$status" -eq 1 ]
+expect "companions say claude is needed" contains "$output" "need claude"
+
+# Skills follow https://github.com/mgechev/skills-best-practices: docs/notes/skill-authoring.md
+for skill in "$source_dir"/skills/*/SKILL.md; do
+  dir=$(basename "$(dirname "$skill")")
+  front=$(awk 'NR == 1 { if ($0 != "---") exit; next } /^---$/ { exit } { print }' "$skill")
+  name=$(sed -n 's/^name: //p' <<< "$front")
+  description=$(sed -n 's/^description: //p' <<< "$front")
+  expect "$dir: name matches its folder" [ "$name" = "$dir" ]
+  expect "$dir: name is lower case with single hyphens" grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$' <<< "$name"
+  expect "$dir: name is at most 64 characters" [ "${#name}" -le 64 ]
+  expect "$dir: has a description" [ -n "$description" ]
+  expect "$dir: description is at most 1024 characters" [ "${#description}" -le 1024 ]
+  expect "$dir: description says when to use it" contains "$description" "Use "
+  expect "$dir: description says when not to" contains "$description" "Don't use"
+  expect_not "$dir: description is plain YAML (no ': ')" contains "$description" ": "
+  expect "$dir: SKILL.md is under 500 lines" [ "$(wc -l < "$skill")" -lt 500 ]
+done
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
