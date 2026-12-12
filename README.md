@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - run: git clone -q --depth 1 --branch v2.1.0 https://github.com/Mainframe-Games/workflow.git "$RUNNER_TEMP/workflow"
+      - run: git clone -q --depth 1 --branch v2.1.1 https://github.com/Mainframe-Games/workflow.git "$RUNNER_TEMP/workflow"
       - run: bash "$RUNNER_TEMP/workflow/scripts/check.sh" --base origin/${{ github.base_ref }}
 ```
 
@@ -113,7 +113,7 @@ Only files added or changed since the merge base count, so history never needs m
 
 The state file going over `state_max_lines` is a warning only.
 
-`check.sh --pending` prints the `## State changes` section of the PR description of every commit since the last one whose subject starts `State: sync`, or, before the first sync, since the commit that added `.agents/workflow.md`. PRs squash-merge, so it takes the PR number from the `(#N)` that ends each subject, and reads the description with `gh`, which must be signed in. See [State sync](workflow/state-sync.md).
+`check.sh --pending` prints the `## State changes` section of the PR description of every commit since the last one whose subject starts `State: sync` (or `_State: sync`), or, before the first sync, since the commit that added `.agents/workflow.md`. PRs squash-merge, so it takes the PR number from the `(#N)` that ends each subject, and reads the description with `gh`, which must be signed in. See [State sync](workflow/state-sync.md).
 
 ## Develop this repo
 

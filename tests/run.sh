@@ -616,6 +616,10 @@ rm "$GH_PRS/5.md"
 pending
 expect "pending fails when gh fails" [ "$status" -eq 1 ]
 expect "pending names the PR gh failed on" contains "$output" "gh pr view 5 failed"
+git commit -q --allow-empty -m "_State: sync (#10)"
+pending
+expect "pending counts from a sync with a leading _" contains "$output" "_State: sync (#10)"
+expect "pending after a _ sync has nothing" contains "$output" "nothing pending"
 
 protect() { # [args]
   : > "$GH_LOG"

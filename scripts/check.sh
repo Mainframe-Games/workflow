@@ -148,11 +148,12 @@ case "$engine" in
 esac
 
 # The State changes of every PR merged since the last state sync: the newest
-# commit whose subject starts "State: sync", or else the install: the commit
+# commit whose subject starts "State: sync" (or "_State: sync": some projects
+# prefix changes players never see with _), or else the install: the commit
 # that added the config. PRs squash-merge, so each commit's subject ends (#N).
 if [ "$pending" -eq 1 ]; then
   command -v gh >/dev/null || die "--pending needs gh, signed in, to read PR descriptions"
-  since=$(git log -1 --format=%H -E --grep='^State: sync' HEAD)
+  since=$(git log -1 --format=%H -E --grep='^_?State: sync' HEAD)
   [ -n "$since" ] || since=$(git log --diff-filter=A --format=%H -- "$config" | tail -n 1)
   [ -n "$since" ] || die "no state sync or install commit yet"
   merged=$(git log --reverse --format='%h %s' "$since..HEAD")
