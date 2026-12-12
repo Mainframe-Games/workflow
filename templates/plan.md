@@ -1,6 +1,6 @@
 # Plan: Title
 
-**Status:** in progress | done, see [log] | abandoned
+**Status:** in progress | done, see [PR] | abandoned
 **Docs:** links to the proposal or design docs this relies on
 **Started:** YYYY-MM-DD
 

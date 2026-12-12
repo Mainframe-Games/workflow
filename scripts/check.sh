@@ -106,7 +106,6 @@ decisions=
 decision_naming=
 proposals=
 plans=
-logs=
 state=
 milestones=
 state_max_lines=
@@ -123,7 +122,6 @@ else
   decision_naming=$(config_value decision_naming)
   proposals=$(config_value proposals)
   plans=$(config_value plans)
-  logs=$(config_value logs)
   state=$(config_value state)
   milestones=$(config_value milestones)
   state_max_lines=$(config_value state_max_lines)
@@ -149,26 +147,28 @@ case "$engine" in
   *) error "$config: bad engine: $engine (want mainframe or blank)" ;;
 esac
 
-# The State changes of every log added since the last state sync: the newest
+# The State changes of every PR merged since the last state sync: the newest
 # commit whose subject starts "State: sync", or else the install: the commit
-# that added the config.
+# that added the config. PRs squash-merge, so each commit's subject ends (#N).
 if [ "$pending" -eq 1 ]; then
-  [ -n "$logs" ] || die "no logs folder in $config"
+  command -v gh >/dev/null || die "--pending needs gh, signed in, to read PR descriptions"
   since=$(git log -1 --format=%H -E --grep='^State: sync' HEAD)
   [ -n "$since" ] || since=$(git log --diff-filter=A --format=%H -- "$config" | tail -n 1)
   [ -n "$since" ] || die "no state sync or install commit yet"
-  added_logs=$( {
-    git -c core.quotePath=false diff --name-only --diff-filter=A "$since" -- "$logs"
-    git -c core.quotePath=false ls-files --others --exclude-standard -- "$logs"
-  } | grep -E '\.md$' | sort -u)
+  merged=$(git log --reverse --format='%h %s' "$since..HEAD")
   echo "Since $(git log -1 --format='%h %s' "$since"):"
-  [ -n "$added_logs" ] || echo "nothing pending"
-  while IFS= read -r file; do
-    [ -n "$file" ] || continue
-    is_skipped "$file" && continue
+  [ -n "$merged" ] || echo "nothing pending"
+  while IFS= read -r commit; do
+    [ -n "$commit" ] || continue
     echo
-    echo "== $file"
-    section=$(body "$file" | awk '
+    echo "== $commit"
+    number=$(sed -nE 's/.*\(#([0-9]+)\)[[:space:]]*$/\1/p' <<< "$commit")
+    if [ -z "$number" ]; then
+      echo "(no PR number in the subject)"
+      continue
+    fi
+    description=$(gh pr view "$number" --json body -q .body) || die "gh pr view $number failed"
+    section=$(body /dev/stdin <<< "$description" | awk '
       /^## / { inside = ($0 ~ /^## State changes[ \t]*$/); next }
       inside { print }
     ' | sed '/./,$!d')
@@ -177,7 +177,7 @@ if [ "$pending" -eq 1 ]; then
     else
       echo "(no State changes section)"
     fi
-  done <<< "$added_logs"
+  done <<< "$merged"
   exit 0
 fi
 
@@ -222,11 +222,9 @@ slug_re='[a-z0-9][a-z0-9-]*'
 numbered_name="^[0-9]{4}-$slug_re\.md\$"
 dated_name="^$date_re-$slug_re\.md\$"
 slug_name="^$slug_re\.md\$"
-log_name="^$date_re(-[^/]*)?\.md\$"
 decision_heading='^## (The d|D)ecision[[:space:]]*$'
 problem_heading='^## Problem[[:space:]]*$'
 steps_heading='^## Steps[[:space:]]*$'
-state_changes_heading='^## State changes[[:space:]]*$'
 
 has_status() { # <text>
   grep -qF '**Status:**' <<< "$1"
@@ -324,17 +322,6 @@ check_inbox() { # <file>
   [[ $name =~ $dated_name ]] || error "$1: bad inbox name, want YYYY-MM-DD-slug.md"
 }
 
-check_log() { # <file>
-  local file=$1 name=${1##*/} text
-  [[ $name =~ $log_name ]] || error "$file: bad log name, want a YYYY-MM-DD date first"
-  text=$(body "$file")
-  has_summary "$text" || error "$file: log missing frontmatter summary:"
-  if [ -n "$state$milestones" ]; then
-    grep -qE "$state_changes_heading" <<< "$text" ||
-      error "$file: log missing ## State changes (write None. if there are none)"
-  fi
-}
-
 # The text with every Markdown link target emptied.
 without_targets() {
   tr -d '\r' | sed -E 's/\]\([^)]*\)/]()/g'
@@ -353,7 +340,7 @@ check_shared() { # <file>
     [ "$(git show "$merge_base:$file" | without_targets)" = "$(without_targets < "$file")" ]; then
     return
   fi
-  error "$file: edited outside a state sync; put the change in the log's ## State changes"
+  error "$file: edited outside a state sync; put the change in the PR description's ## State changes"
 }
 
 check_links() { # <file>
@@ -461,7 +448,6 @@ while IFS= read -r file; do
   in_folder "$decisions" "$file" && check_decision "$file"
   in_folder "$proposals" "$file" && check_proposal "$file"
   in_folder "$plans" "$file" && check_plan "$file"
-  in_folder "$logs" "$file" && check_log "$file"
   if [ "$layout" = standard ]; then
     in_folder docs/notes "$file" && check_note "$file"
     in_folder docs/inbox "$file" && check_inbox "$file"
@@ -478,7 +464,7 @@ while IFS= read -r file; do
   [ "$lfs" = required ] && check_lfs "$file"
   is_skipped "$file" && continue
   if in_folder "$decisions" "$file" || in_folder "$proposals" "$file" ||
-    in_folder "$plans" "$file" || in_folder "$logs" "$file" ||
+    in_folder "$plans" "$file" ||
     { [ "$layout" = standard ] && in_folder docs "$file"; }; then
     check_links "$file"
   fi

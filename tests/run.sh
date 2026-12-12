@@ -101,10 +101,6 @@ good_plan() { # <file>
   printf '# Title\n\n**Status:** in progress\n\n## Steps\n\n- [ ] Step.\n' > "$1"
 }
 
-good_log() { # <file>
-  printf -- '---\nsummary: >-\n  Short.\n---\n\n# 2026-01-02: Title\n\n## State changes\n\n- milestones M1: done.\n' > "$1"
-}
-
 # A repo with old files that break every rule, on main, with a branch off it.
 fixture=$work/fixture
 mkdir -p "$fixture"
@@ -116,7 +112,8 @@ printf 'old\n' > docs/decisions/Old_Decision.md
 printf 'old\n' > docs/decisions/0001-first.md
 printf 'old\n' > docs/proposals/old.md
 printf 'old\n' > docs/plans/old-plan.md
-printf 'old [gone](missing.md)\n' > docs/logs/old-log.md
+printf 'old [gone](missing.md)\n' > docs/proposals/old-links.md
+printf 'old\n' > docs/logs/old-log.md
 printf 'Fact. See [the doc](a.md).\n' > docs/state.md
 printf '| M1 | todo |\n' > docs/milestones.md
 install
@@ -148,8 +145,6 @@ new_case
 good_decision docs/decisions/0002-next.md
 good_proposal docs/proposals/thing.md
 good_plan docs/plans/2026-01-02-thing.md
-good_log docs/logs/2026-01-02-thing.md
-good_log docs/logs/2026-01-03.md
 expect_pass "good untracked files pass"
 git add -A
 git commit -qm next
@@ -166,8 +161,8 @@ expect_pass "renaming an old file passes"
 
 new_case
 git checkout -q main
-git rm -q docs/logs/old-log.md
-git commit -qm "drop old log"
+git rm -q docs/plans/old-plan.md
+git commit -qm "drop old plan"
 git checkout -q feature
 expect_pass "base is compared at the merge base"
 
@@ -198,8 +193,8 @@ new_case
 to_crlf .agents/workflow.md
 expect_pass "a CRLF config passes"
 good_decision docs/decisions/0002-next.md
-good_log docs/logs/2026-01-02.md
-to_crlf docs/decisions/0002-next.md docs/logs/2026-01-02.md
+good_plan docs/plans/2026-01-02-thing.md
+to_crlf docs/decisions/0002-next.md docs/plans/2026-01-02-thing.md
 expect_pass "CRLF added files pass"
 
 # check.sh: decisions
@@ -318,42 +313,32 @@ set_config plans ""
 printf 'x\n' > docs/plans/thing.md
 expect_pass "blank plans skips plans"
 
-# check.sh: logs
+# check.sh: logs are gone. An older project's logs/ and logs key are ignored.
 
 new_case
-good_log docs/logs/thing.md
-expect_fail "log without a date fails" "bad log name"
-
-new_case
-printf '# 2026-01-02: Title\n' > docs/logs/2026-01-02.md
-expect_fail "log without frontmatter fails" "log missing frontmatter summary:"
-
-new_case
-printf -- '---\ntitle: x\n---\n\nsummary: not frontmatter\n' > docs/logs/2026-01-02.md
-expect_fail "summary outside frontmatter fails" "log missing frontmatter summary:"
-
-new_case
-printf -- '---\nsummary: x\n' > docs/logs/2026-01-02.md
-expect_fail "unclosed frontmatter fails" "log missing frontmatter summary:"
-
-new_case
-set_config logs ""
+awk 'NR == 2 { print "logs: docs/logs" } { print }' .agents/workflow.md > .agents/workflow.md.new
+mv .agents/workflow.md.new .agents/workflow.md
 printf 'x\n' > docs/logs/thing.md
-expect_pass "blank logs skips logs"
+expect_pass "an old logs key and an undated log pass"
+
+new_case
+git rm -rq docs/logs
+git commit -qm "no logs"
+expect_pass "a project with no logs folder passes"
 
 # check.sh: links
 
 new_case
 good_plan docs/plans/2026-01-02-thing.md
-good_log docs/logs/2026-01-02.md
-printf '[plan](../plans/2026-01-02-thing.md) [anchored](../plans/2026-01-02-thing.md#steps) ![i](../plans/old-plan.md "title")\n' >> docs/logs/2026-01-02.md
-printf '[url](https://example.com/x) [mail](mailto:a@example.com) [here](#top) [abs](/docs/gone.md)\n' >> docs/logs/2026-01-02.md
-printf '`[code](gone.md)`\n\n```\n[fence](gone.md)\n```\n' >> docs/logs/2026-01-02.md
+good_plan docs/plans/2026-01-03-links.md
+printf '[plan](2026-01-02-thing.md) [anchored](2026-01-02-thing.md#steps) ![i](old-plan.md "title")\n' >> docs/plans/2026-01-03-links.md
+printf '[url](https://example.com/x) [mail](mailto:a@example.com) [here](#top) [abs](/docs/gone.md)\n' >> docs/plans/2026-01-03-links.md
+printf '`[code](gone.md)`\n\n```\n[fence](gone.md)\n```\n' >> docs/plans/2026-01-03-links.md
 expect_pass "good links, URLs, anchors and code are fine"
 
 new_case
-good_log docs/logs/2026-01-02.md
-printf '[gone](gone.md)\n' >> docs/logs/2026-01-02.md
+good_plan docs/plans/2026-01-02-thing.md
+printf '[gone](gone.md)\n' >> docs/plans/2026-01-02-thing.md
 expect_fail "broken link in an added file fails" "broken link: gone.md"
 
 new_case
@@ -361,14 +346,14 @@ printf '[gone](../plans/gone.md#steps)\n' >> docs/decisions/0001-first.md
 expect_fail "broken link in a changed file fails" "broken link: ../plans/gone.md"
 
 new_case
-git mv docs/logs/old-log.md docs/logs/moved.md
+git mv docs/proposals/old-links.md docs/proposals/moved.md
 expect_fail "broken link in a moved file fails" "broken link: missing.md"
 
 new_case
-good_log docs/logs/2026-01-02.md
-printf 'x\n' > "docs/logs/my file.md"
-printf '[spaced](my%%20file.md) [angled](<my file.md>)\n' >> docs/logs/2026-01-02.md
-expect_fail "spaced names resolve, the odd one out fails" "bad log name"
+good_plan docs/plans/2026-01-02-thing.md
+printf 'x\n' > "docs/plans/my file.md"
+printf '[spaced](my%%20file.md) [angled](<my file.md>)\n' >> docs/plans/2026-01-02-thing.md
+expect_fail "spaced names resolve, the odd one out fails" "bad plan name"
 expect_not "spaced links are not broken" contains "$output" "broken link"
 
 new_case
@@ -453,7 +438,6 @@ layout_project() {
   cat "$source_dir/templates/gitattributes" >> .gitattributes
   set_config decisions docs/decisions
   set_config plans docs/plans
-  set_config logs docs/logs
   set_config state docs/state.md
   set_config milestones docs/milestones.md
   set_config layout standard
@@ -545,44 +529,6 @@ set_config milestones ""
 printf '| M1 | done |\n' > docs/milestones.md
 expect_pass "blank milestones is not guarded"
 
-new_case
-printf -- '---\nsummary: x\n---\n\n# Log\n' > docs/logs/2026-01-02.md
-expect_fail "log without State changes fails" "log missing ## State changes"
-
-new_case
-set_config state ""
-set_config milestones ""
-printf -- '---\nsummary: x\n---\n\n# Log\n' > docs/logs/2026-01-02.md
-expect_pass "no state or milestones: State changes not needed"
-
-# check.sh --pending
-
-new_case
-expect_pass "pending with nothing passes" --pending
-expect "pending says nothing is pending" contains "$output" "nothing pending"
-good_log docs/logs/2026-01-02-a.md
-git add -A
-git commit -qm a
-printf -- '---\nsummary: x\n---\n\n# Log\n' > docs/logs/2026-01-03-b.md
-expect_pass "pending passes" --pending
-expect "pending counts from the install" contains "$output" "base"
-expect "pending prints a log's State changes" contains "$output" "- milestones M1: done."
-expect "pending lists untracked logs" contains "$output" "== docs/logs/2026-01-03-b.md"
-expect "pending flags a log with none" contains "$output" "(no State changes section)"
-expect_not "pending skips logs from before" contains "$output" "old-log.md"
-git add -A
-git commit -qm "State: sync (#9)"
-good_log docs/logs/2026-01-04-c.md
-expect_pass "pending after a sync passes" --pending
-expect "pending counts from the last sync" contains "$output" "State: sync (#9)"
-expect "pending lists logs after the sync" contains "$output" "2026-01-04-c.md"
-expect_not "pending drops synced logs" contains "$output" "2026-01-02-a.md"
-
-new_case
-set_config logs ""
-check --pending
-expect "pending without logs fails" [ "$status" -eq 1 ]
-
 # check.sh: base
 
 new_case
@@ -620,6 +566,7 @@ echo "$*" >> "$GH_LOG"
 case "$*" in
   "repo edit "*) exit "$GH_EDIT_EXIT" ;;
   "api --method "*) cat > "$GH_BODY" ;;
+  "pr view "*) cat "$GH_PRS/$3.md" 2>/dev/null ;;
   *"/rulesets --jq "*) echo "$GH_RULESET_ID" ;;
   *"/rules/branches/"*) printf '%s\n' $GH_RULES ;;
   *) echo main ;;
@@ -627,7 +574,48 @@ esac
 EOF
 chmod +x "$work/bin/gh"
 
-export GH_LOG=$work/gh.log GH_BODY=$work/gh.body
+export GH_LOG=$work/gh.log GH_BODY=$work/gh.body GH_PRS=$work/prs
+mkdir -p "$GH_PRS"
+
+# check.sh --pending reads ## State changes from the PR description of every
+# squash-merged commit since the last sync.
+
+pending() {
+  output=$(PATH="$work/bin:$PATH" "$BASH" "$source_dir/scripts/check.sh" --pending 2>&1)
+  status=$?
+}
+
+new_case
+pending
+expect "pending with nothing passes" [ "$status" -eq 0 ]
+expect "pending says nothing is pending" contains "$output" "nothing pending"
+git commit -q --allow-empty -m "Add a (#3)"
+printf '## What changed\n\nA.\n\n## State changes\n\n- milestones M1: done.\n\n## Human checks\n\nNone.\n' > "$GH_PRS/3.md"
+git commit -q --allow-empty -m "Add b (#4)"
+printf 'No section.\n\n```\n## State changes\nin a fence\n```\n' > "$GH_PRS/4.md"
+git commit -q --allow-empty -m "Pushed straight"
+pending
+expect "pending passes" [ "$status" -eq 0 ]
+expect "pending counts from the install" contains "$output" "base"
+expect "pending prints a PR's State changes" contains "$output" "- milestones M1: done."
+expect_not "pending stops at the next section" contains "$output" "Human checks"
+expect "pending names each PR" contains "$output" "Add b (#4)"
+expect "pending flags a PR with none" contains "$output" "(no State changes section)"
+expect_not "pending skips fenced code" contains "$output" "in a fence"
+expect "pending flags a commit with no PR" contains "$output" "(no PR number in the subject)"
+expect_not "pending skips the install" contains "$output" "== $(git log -1 --format=%h main) "
+git commit -q --allow-empty -m "State: sync (#9)"
+git commit -q --allow-empty -m "Add c (#5)"
+printf '## State changes\n\n- state: add c.\n' > "$GH_PRS/5.md"
+pending
+expect "pending after a sync passes" [ "$status" -eq 0 ]
+expect "pending counts from the last sync" contains "$output" "State: sync (#9)"
+expect "pending lists PRs after the sync" contains "$output" "- state: add c."
+expect_not "pending drops synced PRs" contains "$output" "Add a (#3)"
+rm "$GH_PRS/5.md"
+pending
+expect "pending fails when gh fails" [ "$status" -eq 1 ]
+expect "pending names the PR gh failed on" contains "$output" "gh pr view 5 failed"
 
 protect() { # [args]
   : > "$GH_LOG"

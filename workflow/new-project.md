@@ -40,7 +40,6 @@ Every Mainframe project starts with the same [layout](README.md#layout): the wor
    decision_naming: dated
    proposals: docs/design
    plans: docs/plans
-   logs: docs/logs
    state: docs/state.md
    milestones: docs/milestones.md
    state_max_lines: 100

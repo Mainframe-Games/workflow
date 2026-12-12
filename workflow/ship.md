@@ -4,8 +4,8 @@
 2. Close the proposal, if there is one, as the Shipping section says:
    - `move`: its content moves to the current-state doc, with a "Changes from the proposal" section. Repoint links to it.
    - `status`: the doc stays, and gets a status and a dated build log.
-3. Write a log from `$WF/templates/log.md`. Write none if nothing changed.
-4. Put status changes in the log's `## State changes`, not in the state file or the milestones. See [State sync](state-sync.md). Tick a milestone only when it works for a player, not when it compiles.
+3. Record dead ends: what was tried, what broke, and why. One a later session could hit again, such as a gotcha or an engine quirk, goes in a note ([Memory](memory.md)). One that belongs to a feature goes in the dated build log of its design doc. Write no log.
+4. Put status changes in the PR description's `## State changes`, not in the state file or the milestones. See [State sync](state-sync.md). Tick a milestone only when it works for a player, not when it compiles.
 5. Run `bash $WF/scripts/check.sh`.
 6. Commit and push as the project's Commits and Git sections say.
 7. Open the PR.
@@ -22,3 +22,5 @@
 - **Verification**: what ran, and what it showed.
 - **Not done**: what was left out or not verified.
 - **Human checks**: what a person must check.
+
+Then, last, a `## State changes` heading over each status change, said exactly as [State sync](state-sync.md) says, or `None.`. A [state sync](state-sync.md) reads it from the merged PR.

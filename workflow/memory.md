@@ -10,6 +10,8 @@ writes to the home directory, so the project turns it off in `.claude/settings.j
 - A quick capture, to sort later: `docs/inbox/YYYY-MM-DD-slug.md`.
 - Anything else a later session must know: a gotcha, the owner's feedback on how to work, a pointer to an outside
   resource: `docs/notes/slug.md`, one topic per page.
+- A dead end: a note when a later session could hit it again, such as a gotcha or an engine quirk; otherwise the dated
+  build log of the feature's design doc. There are no per-work logs.
 
 ## A note
 
