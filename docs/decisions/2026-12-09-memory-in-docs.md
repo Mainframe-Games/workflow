@@ -1,7 +1,7 @@
 # Agent memory lives in docs/, an Obsidian vault
 
 **Date:** 2026-12-09
-**Status:** accepted
+**Status:** accepted; the log parts superseded by [No per-work logs](2026-12-12-no-logs.md)
 **Docs:** [Memory](../../workflow/memory.md), [Layout](../../workflow/README.md#layout)
 
 ## Context
