@@ -19,7 +19,7 @@ Run one when the owner asks, and before a release.
 1. Start from an up-to-date default branch, on a branch whose name contains `state-sync`, such as `feature/state-sync-YYYY-MM-DD`.
 2. Run `check.sh --pending`.
 3. Apply every pending change to the two files, and nothing else. Where two PRs touch the same row, use judgement and say so in the PR.
-4. Title the PR, and so the merged commit, `State: sync`. The next `--pending` counts from that commit.
+4. Title the PR, and so the merged commit, `State: sync`. A leading `_` is fine, for a project that marks changes players never see that way. The next `--pending` counts from that commit.
 
 Only one sync is open at a time, so a sync never conflicts.
 
