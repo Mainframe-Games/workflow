@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - run: git clone -q --depth 1 --branch v2.0.0 https://github.com/Mainframe-Games/workflow.git "$RUNNER_TEMP/workflow"
+      - run: git clone -q --depth 1 --branch v2.1.0 https://github.com/Mainframe-Games/workflow.git "$RUNNER_TEMP/workflow"
       - run: bash "$RUNNER_TEMP/workflow/scripts/check.sh" --base origin/${{ github.base_ref }}
 ```
 
@@ -83,6 +83,10 @@ Bump the tag there only to take a change to `check.sh`; skills and pages reach t
 3. In `AGENTS.md`, replace the line that points at `.agents/mainframe-workflow/workflow/README.md` with the one in [the template](templates/AGENTS.md). Do the same for any other mention of `.agents/mainframe-workflow/`: `$WF` in `.agents/workflow.md`, the path [above](#install-it-on-a-machine) in a `justfile`.
 4. In CI, run `check.sh` from a clone at a tag, as above.
 
+## Move a project from logs (2.0 to 2.1)
+
+2.1 stops writing a log per piece of work ([decision](docs/decisions/2026-12-12-no-logs.md)). Nothing breaks: `check.sh` ignores the `logs` key, so delete it from `.agents/workflow.md` when convenient. Keep `docs/logs/` as a read-only archive, and drop it from any memory index. Run a [state sync](workflow/state-sync.md) soon after: `--pending` no longer reads logs, so it shows a PR merged before 2.1 with no State changes section. Read that PR's log instead.
+
 ## What protect does
 
 `scripts/protect.sh <owner/repo>` needs `gh`, signed in as a repo admin. It is safe to run again, and it is not copied into projects. It reads the result back from GitHub and fails if the rules are not active.
@@ -96,7 +100,7 @@ Other rulesets stay in place, but this one applies on top of them, so any bypass
 
 `scripts/check.sh [--base <ref>]` runs from anywhere in the project. The base defaults to `origin/HEAD`, then `origin/main`, then `main`. Untracked files count, so it works before commit.
 
-Only files added or changed since the merge base count, so history never needs migrating. Moving a file counts as changing it. `README.md`, `index.md` and `TEMPLATE.md` are skipped, and a blank key in the config skips its check.
+Only files added or changed since the merge base count, so history never needs migrating. Moving a file counts as changing it. `README.md`, `index.md` and `TEMPLATE.md` are skipped, and a blank key in the config skips its check. An older config's `logs` key is ignored.
 
 | Target | Fails when |
 |---|---|
@@ -104,13 +108,12 @@ Only files added or changed since the merge base count, so history never needs m
 | Added decision | Bad name for `decision_naming`, a number already used here or on the base, or no `**Status:**` or `## Decision` / `## The decision` |
 | Added proposal | No `## Problem`, or no `## Scenarios` with at least one bullet |
 | Added plan | Not named `YYYY-MM-DD-slug.md`, or no `**Status:**` or `## Steps` |
-| Added log | Not dated, no frontmatter `summary:`, or no `## State changes` when `state` or `milestones` is set |
 | State file or milestones | Changed on a branch whose name lacks `state-sync`, beyond repointing links, except on the branch that installs the workflow. CI's `GITHUB_HEAD_REF` names the branch |
 | Added or changed file in those folders | A relative link does not resolve. URLs, anchors and code are skipped |
 
 The state file going over `state_max_lines` is a warning only.
 
-`check.sh --pending` prints the `## State changes` of every log added since the last commit whose subject starts `State: sync`, or, before the first sync, since the commit that added `.agents/workflow.md`. See [State sync](workflow/state-sync.md).
+`check.sh --pending` prints the `## State changes` section of the PR description of every commit since the last one whose subject starts `State: sync`, or, before the first sync, since the commit that added `.agents/workflow.md`. PRs squash-merge, so it takes the PR number from the `(#N)` that ends each subject, and reads the description with `gh`, which must be signed in. See [State sync](workflow/state-sync.md).
 
 ## Develop this repo
 

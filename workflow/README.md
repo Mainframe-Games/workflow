@@ -21,7 +21,7 @@ Every game project has the same folders. `layout: standard` in `.agents/workflow
 | Folder | What it holds |
 |---|---|
 | `art/` | Source files of external art tools: Blender, Krita, Spine, Affinity, audio projects |
-| `docs/` | Everything worth keeping, in version control: design and specs (`design/`), decisions (`decisions/`), plans, logs, notes and the inbox ([Memory](memory.md)), milestones, current state |
+| `docs/` | Everything worth keeping, in version control: design and specs (`design/`), decisions (`decisions/`), plans, notes and the inbox ([Memory](memory.md)), milestones, current state |
 | `game/` | The game project |
 | `builds/` | Exported builds. Gitignored |
 | `tools/` | Tools agents or people write to help build the game |
@@ -71,7 +71,7 @@ settings, not in a project.
 - A gate must be able to fail. If a tool exits 0 regardless, gate on what it prints.
 - Say what was not verified.
 - After five failed attempts at the same problem, stop and report.
-- Record dead ends.
+- Record dead ends ([Ship](ship.md)).
 
 **Git**
 
@@ -90,5 +90,6 @@ settings, not in a project.
 - Do not record what code or git already shows.
 - Never record secrets.
 - Add a file rather than edit a shared one. An index is generated, never hand-kept.
-- Feature work never edits the state file or the milestones. Its status changes go in its log, and a [state sync](state-sync.md) applies them.
+- Feature work never edits the state file or the milestones. Its status changes go in its PR description, and a [state sync](state-sync.md) applies them.
+- No per-work logs: commits, the PR, the plan, notes and decisions cover it. A project's old `docs/logs/` stays as a read-only archive.
 - Never delete a plan, log or decision.

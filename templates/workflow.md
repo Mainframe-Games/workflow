@@ -3,7 +3,6 @@ decisions: docs/decisions
 decision_naming: numbered
 proposals: docs/proposals
 plans: docs/plans
-logs: docs/logs
 state: docs/state.md
 milestones: docs/milestones.md
 state_max_lines: 100
